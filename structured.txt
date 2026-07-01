@@ -1,0 +1,31 @@
+movie-recommender/
+│
+├── config/
+│   └── settings.py          ← all constants in one place
+│                               (DB path, batch sizes, TMDB params)
+│
+├── data/                    ← unchanged, all data files live here
+│
+├── logs/                    ← structlog writes here
+│   └── pipeline.log
+│
+├── src/
+│   ├── models/              ← SQLAlchemy ORM layer
+│   │   ├── __init__.py
+│   │   ├── base.py          ← declarative base + engine setup
+│   │   └── movie.py         ← Movie, Genre, Person, Keyword etc.
+│   │
+│   ├── pipeline/            ← all data ingestion logic
+│   │   ├── __init__.py
+│   │   ├── client.py        ← TMDBClient (moved here)
+│   │   ├── fetcher.py       ← FetchStrategy + MovieFetcher
+│   │   ├── enricher.py      ← MovieEnricher (async, unchanged)
+│   │   └── storage.py       ← uses ORM instead of raw sqlite3
+│   │
+│   └── utils/
+│       ├── __init__.py
+│       └── logger.py        ← structlog setup
+│
+├── run_pipeline.py          ← single entry point, configure & run
+├── pyproject.toml
+└── .env
