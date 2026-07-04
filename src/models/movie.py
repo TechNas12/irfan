@@ -124,3 +124,11 @@ class Movie(Base):
 
     def __repr__(self):
         return f"<Movie id={self.id} title='{self.title}'>"
+    
+class Rating(Base):
+    __tablename__ = "ratings"
+
+    id       = Column(Integer, primary_key=True, autoincrement=True)
+    movie_id = Column(Integer, ForeignKey("movies.id"), nullable=False, index=True)
+    user_id  = Column(Integer, nullable=False, index=True)
+    rating   = Column(Float, nullable=False)

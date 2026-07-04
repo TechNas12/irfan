@@ -3,7 +3,7 @@ from src.models.movie import (
     Movie, Genre, Person, Keyword,
     Country, Collection,
     MovieGenre, MovieCast, MovieDirector,
-    MovieKeyword, MovieCountry
+    MovieKeyword, MovieCountry, Rating
 )
 
 __all__ = [
@@ -11,5 +11,5 @@ __all__ = [
     "Movie", "Genre", "Person", "Keyword",
     "Country", "Collection",
     "MovieGenre", "MovieCast", "MovieDirector",
-    "MovieKeyword", "MovieCountry"
+    "MovieKeyword", "MovieCountry", "Rating"
 ]
