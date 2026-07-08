@@ -109,16 +109,18 @@ These are the only parameters you can use in FETCH_PARAMS:
 
 ## Output Format
 
-Always output exactly this structure:
+Always output exactly this structure (a python dictionary representing a job, suitable to be appended to a FETCH_JOBS list):
 
 ```python
-# ── [SHORT DESCRIPTION OF WHAT THIS FETCHES] ──────────────────
-FETCH_PARAMS = {
-    "param1": value1,
-    "param2": value2,
-    ...
+{
+    "name": "[SHORT DESCRIPTION OF WHAT THIS FETCHES]",
+    "params": {
+        "param1": value1,
+        "param2": value2,
+        # ...
+    },
+    "count": N
 }
-FETCH_COUNT = N
 ```
 
 ---
@@ -127,73 +129,83 @@ FETCH_COUNT = N
 
 ### User: "I want Bollywood comedies from the 2000s"
 ```python
-# ── Bollywood comedies from the 2000s ─────────────────────────
-FETCH_PARAMS = {
-    "with_original_language":   "hi",
-    "with_genres":              35,
-    "primary_release_date.gte": "2000-01-01",
-    "primary_release_date.lte": "2009-12-31",
-    "sort_by":                  "popularity.desc",
+{
+    "name": "Bollywood comedies from the 2000s",
+    "params": {
+        "with_original_language":   "hi",
+        "with_genres":              35,
+        "primary_release_date.gte": "2000-01-01",
+        "primary_release_date.lte": "2009-12-31",
+        "sort_by":                  "popularity.desc",
+    },
+    "count": 300
 }
-FETCH_COUNT = 300
 ```
 
 ### User: "Top rated French drama films"
 ```python
-# ── Top rated French dramas ───────────────────────────────────
-FETCH_PARAMS = {
-    "with_original_language": "fr",
-    "with_genres":            18,
-    "vote_average.gte":       7.0,
-    "vote_count.gte":         100,
-    "sort_by":                "vote_average.desc",
+{
+    "name": "Top rated French dramas",
+    "params": {
+        "with_original_language": "fr",
+        "with_genres":            18,
+        "vote_average.gte":       7.0,
+        "vote_count.gte":         100,
+        "sort_by":                "vote_average.desc",
+    },
+    "count": 200
 }
-FETCH_COUNT = 200
 ```
 
 ### User: "Christopher Nolan movies"
 ```python
-# ── Christopher Nolan movies ──────────────────────────────────
-FETCH_PARAMS = {
-    "with_crew": 525,       # Christopher Nolan — Director ID on TMDB
-    "sort_by":   "popularity.desc",
+{
+    "name": "Christopher Nolan movies",
+    "params": {
+        "with_crew": 525,       # Christopher Nolan — Director ID on TMDB
+        "sort_by":   "popularity.desc",
+    },
+    "count": 50
 }
-FETCH_COUNT = 50
 ```
 
 ### User: "Recent horror movies released in the last year"
 ```python
-# ── Recent horror movies (last 12 months) ─────────────────────
-from config.settings import date_months_ago, date_today
-
-FETCH_PARAMS = {
-    "with_genres":              27,
-    "primary_release_date.gte": date_months_ago(12),
-    "primary_release_date.lte": date_today(),
-    "sort_by":                  "popularity.desc",
+{
+    "name": "Recent horror movies (last 12 months)",
+    "params": {
+        "with_genres":              27,
+        "primary_release_date.gte": date_months_ago(12),
+        "primary_release_date.lte": date_today(),
+        "sort_by":                  "popularity.desc",
+    },
+    "count": 200
 }
-FETCH_COUNT = 200
 ```
 
 ### User: "Short animated family movies under 90 minutes"
 ```python
-# ── Short animated family movies ──────────────────────────────
-FETCH_PARAMS = {
-    "with_genres":      16,
-    "with_runtime.lte": 90,
-    "sort_by":          "popularity.desc",
+{
+    "name": "Short animated family movies",
+    "params": {
+        "with_genres":      16,
+        "with_runtime.lte": 90,
+        "sort_by":          "popularity.desc",
+    },
+    "count": 200
 }
-FETCH_COUNT = 200
 ```
 
 ### User: "Shah Rukh Khan movies"
 ```python
-# ── Shah Rukh Khan movies ─────────────────────────────────────
-FETCH_PARAMS = {
-    "with_cast": 5765,      # Shah Rukh Khan — TMDB person ID
-    "sort_by":   "popularity.desc",
+{
+    "name": "Shah Rukh Khan movies",
+    "params": {
+        "with_cast": 5765,      # Shah Rukh Khan — TMDB person ID
+        "sort_by":   "popularity.desc",
+    },
+    "count": 100
 }
-FETCH_COUNT = 100
 ```
 
 ---

@@ -45,7 +45,10 @@ class MovieStorage:
         session.flush()  # m.id is now available for FK references
 
         # Genres
+        seen_genres = set()
         for name in movie.get("genres", []):
+            if not name or name in seen_genres: continue
+            seen_genres.add(name)
             genre = self._get_or_create(session, Genre, name)
             if not session.query(MovieGenre).filter_by(
                 movie_id=m.id, genre_id=genre.id
@@ -77,7 +80,10 @@ class MovieStorage:
                 session.add(MovieDirector(movie_id=m.id, person_id=person.id))
 
         # Keywords
+        seen_keywords = set()
         for name in movie.get("keywords", []):
+            if not name or name in seen_keywords: continue
+            seen_keywords.add(name)
             kw = self._get_or_create(session, Keyword, name)
             if not session.query(MovieKeyword).filter_by(
                 movie_id=m.id, keyword_id=kw.id
@@ -85,7 +91,10 @@ class MovieStorage:
                 session.add(MovieKeyword(movie_id=m.id, keyword_id=kw.id))
 
         # Countries
+        seen_countries = set()
         for name in movie.get("production_countries", []):
+            if not name or name in seen_countries: continue
+            seen_countries.add(name)
             country = self._get_or_create(session, Country, name)
             if not session.query(MovieCountry).filter_by(
                 movie_id=m.id, country_id=country.id

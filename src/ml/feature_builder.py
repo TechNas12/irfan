@@ -5,7 +5,7 @@ from pathlib import Path
 from sklearn.preprocessing import MultiLabelBinarizer, normalize
 from sklearn.feature_extraction.text import TfidfVectorizer
 from scipy.sparse import hstack, csr_matrix
-from sentence_transformers import SentenceTransformer
+
 from src.utils.logger import log
 
 
@@ -114,6 +114,7 @@ def build_features(df: pd.DataFrame):
     # ── 8. Text embeddings (overview + tagline) ──────────────────────
     log(f"   Encoding text with sentence-transformers ({SENTENCE_MODEL})...")
     log(f"   This may take a few minutes on first run...")
+    from sentence_transformers import SentenceTransformer
     model       = SentenceTransformer(SENTENCE_MODEL)
     texts       = df["text"].tolist()
     embeddings  = model.encode(

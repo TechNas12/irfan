@@ -60,12 +60,7 @@ if __name__ == "__main__":
     )
     show_recommendations(results, "'The Matrix' Recommendations...")
     
-    results = rec.recommend(
-        anchor_movie_id=603,
-        n=10
-    )
-    show_recommendations(results, "'The Matrix' Recommendations...")
-    
+
     results = rec.recommend(
         anchor_movie_id=350312,
         n=10

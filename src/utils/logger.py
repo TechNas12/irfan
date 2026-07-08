@@ -1,5 +1,11 @@
 import logging
+import sys
 from pathlib import Path
+
+try:
+    sys.stdout.reconfigure(encoding='utf-8')
+except Exception:
+    pass
 
 # ── Resolve log directory relative to project root ────────────
 LOGS_DIR = Path(__file__).resolve().parent.parent.parent / "logs"
