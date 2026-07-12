@@ -11,6 +11,7 @@ class MovieCard(BaseModel):
     genres: List[str]
     score: Optional[float] = None
     source: Optional[str] = None
+    poster_path: Optional[str] = None
     
     class Config:
         populate_by_name = True

@@ -31,7 +31,8 @@ def enrich_movie_cards(raw_results: List[Dict[str, Any]]) -> List[MovieCard]:
                 overview=m.overview or "",
                 genres=genres,
                 score=r.get("score"),
-                source=r.get("source")
+                source=r.get("source"),
+                poster_path=m.poster_path
             )
             cards.append(card)
             
@@ -66,7 +67,8 @@ def get_movie_detail(movie_id: int) -> MovieDetail:
             director=director_name,
             cast=cast[:10],
             keywords=keywords,
-            similar_movies=[]
+            similar_movies=[],
+            poster_path=m.poster_path
         )
         return detail
     finally:

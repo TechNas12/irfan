@@ -111,6 +111,7 @@ class Movie(Base):
     original_language   = Column(String)
     overview            = Column(Text)
     tagline             = Column(Text)
+    poster_path         = Column(String, nullable=True)
 
     collection_id = Column(Integer, ForeignKey("collections.id"), nullable=True)
 

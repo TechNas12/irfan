@@ -69,7 +69,8 @@ class MovieFetcher:
                                         "release_date":      movie.get("release_date", ""),
                                         "vote_average":      movie.get("vote_average", 0),
                                         "popularity":        movie.get("popularity", 0),
-                                        "original_language": movie.get("original_language", "")
+                                        "original_language": movie.get("original_language", ""),
+                                        "poster_path":       movie.get("poster_path", "")
                                     })
 
                             log(f"  Page {page:>3} | +{len(new_movies)} new | {updated} ratings updated")

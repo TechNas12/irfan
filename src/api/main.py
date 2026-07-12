@@ -37,3 +37,7 @@ def health_check():
         }
     finally:
         session.close()
+
+@app.get("/")
+def root():
+    return {"version": "v1.0.0","message": "Welcome to the Movie Recommender API.Use /docs for API details."}

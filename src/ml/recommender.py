@@ -67,7 +67,11 @@ class HybridRecommender:
         try:
             query = session.query(Movie)
 
-            if filters.get("language"):
+            if filters.get("languages"):
+                query = query.filter(
+                    Movie.original_language.in_(filters["languages"])
+                )
+            elif filters.get("language"):
                 query = query.filter(
                     Movie.original_language == filters["language"]
                 )

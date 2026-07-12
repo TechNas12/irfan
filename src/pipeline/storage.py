@@ -39,6 +39,7 @@ class MovieStorage:
             original_language = movie.get("original_language", ""),
             overview          = movie.get("overview", ""),
             tagline           = movie.get("tagline", ""),
+            poster_path       = movie.get("poster_path", None),
             collection        = collection
         )
         session.add(m)

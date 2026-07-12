@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Request
 from src.api.schemas import MovieDetail, MovieCard
 from src.api.enricher import get_movie_detail, enrich_movie_cards
-from src.models import SessionLocal, Movie
+from src.models import SessionLocal, Movie, Genre
 
 router = APIRouter()
 
@@ -42,9 +42,19 @@ def search_movies(query: str, n: int = 10):
                     year=year,
                     vote_average=m.vote_average,
                     overview=m.overview or "",
-                    genres=genres
+                    genres=genres,
+                    poster_path=m.poster_path
                 )
             )
         return {"results": cards}
+    finally:
+        session.close()
+
+@router.get("/genres")
+def list_genres():
+    session = SessionLocal()
+    try:
+        genres = session.query(Genre).order_by(Genre.name).all()
+        return [{"id": g.id, "name": g.name} for g in genres]
     finally:
         session.close()
