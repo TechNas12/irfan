@@ -8,6 +8,7 @@ import PersonalisedGrid from "@/components/PersonalisedGrid";
 import { api } from "@/lib/api";
 import { MovieCard as MovieCardType, Genre } from "@/lib/types";
 import { HOMEPAGE_ROWS } from "@/lib/homepageConfig";
+import { useAuth } from "@/lib/AuthContext";
 
 /** Map icon names to SVG elements */
 function getIcon(iconName?: string) {
@@ -37,11 +38,16 @@ function getIcon(iconName?: string) {
 }
 
 export default function Home() {
+  const { user } = useAuth();
   const [genres, setGenres] = useState<Genre[]>([]);
   
   // Config-driven row data
   const [rowData, setRowData] = useState<Record<string, MovieCardType[]>>({});
   const [isLoadingMain, setIsLoadingMain] = useState(true);
+
+  // Personalised data
+  const [personalMovies, setPersonalMovies] = useState<MovieCardType[]>([]);
+  const [isLoadingPersonal, setIsLoadingPersonal] = useState(false);
 
   // Filtering state
   const [isFiltering, setIsFiltering] = useState(false);
@@ -59,6 +65,27 @@ export default function Home() {
       }, 500); // Give it a moment to render
     }
   }, []);
+
+  useEffect(() => {
+    if (user) {
+      const fetchPersonal = async () => {
+        setIsLoadingPersonal(true);
+        try {
+          const res = await api.getPersonalRecommendations();
+          if (res.results.length > 0) {
+            setPersonalMovies(res.results);
+          }
+        } catch (err) {
+          console.error(err);
+        } finally {
+          setIsLoadingPersonal(false);
+        }
+      };
+      fetchPersonal();
+    } else {
+      setPersonalMovies([]);
+    }
+  }, [user]);
 
   useEffect(() => {
     const fetchInitial = async () => {
@@ -164,8 +191,18 @@ export default function Home() {
           />
         ) : (
           <div className="animate-fade-in">
+            {personalMovies.length > 0 && (
+              <div className="animate-fade-in-up" style={{ animationDelay: `0ms` }}>
+                <MovieCarousel
+                  title="✨ Personalised For You"
+                  icon={getIcon("star")}
+                  movies={personalMovies}
+                  isLoading={isLoadingPersonal}
+                />
+              </div>
+            )}
             {HOMEPAGE_ROWS.map((row, i) => (
-              <div key={row.id} className="animate-fade-in-up" style={{ animationDelay: `${i * 100}ms` }}>
+              <div key={row.id} className="animate-fade-in-up" style={{ animationDelay: `${(i + (personalMovies.length > 0 ? 1 : 0)) * 100}ms` }}>
                 <MovieCarousel
                   title={row.title}
                   icon={getIcon(row.icon)}

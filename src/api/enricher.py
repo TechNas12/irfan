@@ -22,6 +22,7 @@ def enrich_movie_cards(raw_results: List[Dict[str, Any]]) -> List[MovieCard]:
                 
             year = m.release_date[:4] if m.release_date else "Unknown"
             genres = [g.name for g in m.genres] if m.genres else []
+            keywords = [k.name for k in m.keywords] if m.keywords else []
             
             card = MovieCard(
                 movie_id=mid,
@@ -30,9 +31,11 @@ def enrich_movie_cards(raw_results: List[Dict[str, Any]]) -> List[MovieCard]:
                 vote_average=m.vote_average,
                 overview=m.overview or "",
                 genres=genres,
+                keywords=keywords,
                 score=r.get("score"),
                 source=r.get("source"),
-                poster_path=m.poster_path
+                poster_path=m.poster_path,
+                original_language=m.original_language
             )
             cards.append(card)
             

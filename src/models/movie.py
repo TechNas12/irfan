@@ -131,5 +131,7 @@ class Rating(Base):
 
     id       = Column(Integer, primary_key=True, autoincrement=True)
     movie_id = Column(Integer, ForeignKey("movies.id"), nullable=False, index=True)
-    user_id  = Column(Integer, nullable=False, index=True)
+    user_id  = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     rating   = Column(Float, nullable=False)
+
+    user = relationship("User", back_populates="ratings")

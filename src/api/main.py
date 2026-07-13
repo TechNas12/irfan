@@ -2,7 +2,7 @@ import contextlib
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from src.ml.recommender import HybridRecommender
-from src.api.routes import recommend, movies
+from src.api.routes import recommend, movies, auth, preferences, personal
 from src.models import SessionLocal, Movie
 
 @contextlib.asynccontextmanager
@@ -22,8 +22,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth.router)
 app.include_router(recommend.router, tags=["Recommend"])
 app.include_router(movies.router, tags=["Movies"])
+app.include_router(preferences.router)
+app.include_router(personal.router, tags=["Recommend"])
+
 
 @app.get("/health")
 def health_check():

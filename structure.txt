@@ -10,10 +10,18 @@ movie-recommender/
 │   └── pipeline.log
 │
 ├── src/
+│   ├── api/                 ← FastAPI application
+│   │   ├── routes/          ← API endpoints
+│   │   ├── auth.py          ← JWT authentication
+│   │   ├── enricher.py      ← API enricher
+│   │   ├── main.py          ← FastAPI entry point
+│   │   └── schemas.py       ← Pydantic schemas
+│   │
 │   ├── models/              ← SQLAlchemy ORM layer
 │   │   ├── __init__.py
 │   │   ├── base.py          ← declarative base + engine setup
-│   │   └── movie.py         ← Movie, Genre, Person, Keyword etc.
+│   │   ├── movie.py         ← Movie, Genre, Person, Keyword etc.
+│   │   └── user.py          ← User model
 │   │
 │   ├── pipeline/            ← all data ingestion logic
 │   │   ├── __init__.py
@@ -25,6 +33,8 @@ movie-recommender/
 │   └── utils/
 │       ├── __init__.py
 │       └── logger.py        ← structlog setup
+│
+├── web/                     ← Next.js frontend application
 │
 ├── run_pipeline.py          ← single entry point, configure & run
 ├── pyproject.toml

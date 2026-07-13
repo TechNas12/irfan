@@ -19,6 +19,21 @@ movies
 └── collection_id       INTEGER     FK → collections.id (nullable)
 
 
+# ── USER TABLES ────────────────────────────────────────────────
+
+users
+├── id                  INTEGER     PRIMARY KEY AUTOINCREMENT
+├── username            TEXT        UNIQUE NOT NULL    (indexed)
+├── email               TEXT        UNIQUE NOT NULL    (indexed)
+└── hashed_password     TEXT        NOT NULL
+
+ratings
+├── id                  INTEGER     PRIMARY KEY AUTOINCREMENT
+├── movie_id            INTEGER     FK → movies.id     (indexed)
+├── user_id             INTEGER     FK → users.id      (indexed)
+└── rating              REAL        NOT NULL
+
+
 # ── LOOKUP TABLES ──────────────────────────────────────────────
 
 collections
@@ -82,6 +97,10 @@ movies      →  people            many-to-many   (via movie_directors — as di
 movies      →  keywords          many-to-many   (via movie_keywords)
 movies      →  countries         many-to-many   (via movie_countries)
 
+users       →  ratings           one-to-many    (a user has many ratings)
+ratings     →  users             many-to-one    (a rating belongs to a user)
+ratings     →  movies            many-to-one    (a rating belongs to a movie)
+
 
 # ═══════════════════════════════════════════════════════════════
 # ROW COUNTS (as of last pipeline run)
@@ -98,6 +117,8 @@ movie_cast         ~48,000+
 movie_directors     ~9,800+
 movie_keywords     ~90,000+
 movie_countries    ~13,000+
+users              TBD
+ratings            TBD
 
 
 # ═══════════════════════════════════════════════════════════════

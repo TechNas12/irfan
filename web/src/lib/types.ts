@@ -1,3 +1,11 @@
+export interface User {
+  id: number;
+  username: string;
+  email: string;
+  avatar_style: string;
+  accent_color: string;
+}
+
 export interface MovieCard {
   movie_id: number;
   title: string;
@@ -5,9 +13,11 @@ export interface MovieCard {
   vote_average: number;
   overview: string;
   genres: string[];
+  keywords?: string[];
   score?: number;
   source?: string;
   poster_path?: string;
+  original_language?: string;
 }
 
 export interface MovieDetail extends MovieCard {
@@ -51,4 +61,26 @@ export interface HealthResponse {
 export interface Genre {
   id: number;
   name: string;
+}
+
+export interface WatchedMovie {
+  movie_id: number;
+  title: string;
+  year: string;
+  poster_path?: string;
+  rating: number;
+}
+
+export interface PersonResult {
+  id: number;
+  name: string;
+}
+
+export interface UserPreferences {
+  preferred_languages: string[];
+  dubbed_languages: string[];
+  preferred_genres: string[];
+  watched_movies: WatchedMovie[];
+  favourite_directors: PersonResult[];
+  favourite_actors: PersonResult[];
 }
