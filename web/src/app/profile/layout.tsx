@@ -54,6 +54,7 @@ export default function ProfileLayout({ children }: { children: React.ReactNode 
               fill
               className="object-cover"
               unoptimized
+              priority
             />
           </div>
           <h2 className="text-xl font-[family-name:var(--font-cormorant)] text-[var(--profile-accent)] font-semibold mb-1">

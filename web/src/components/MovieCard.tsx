@@ -11,18 +11,37 @@ function getSmartTag(movie: MovieCardType): { label: string; color: string } | n
   const currentYear = new Date().getFullYear();
   const movieYear = parseInt(movie.year);
 
+  // 1. Top Tier Rating
+  if (movie.vote_average >= 8.5) {
+    return { label: "Masterpiece", color: "text-yellow-300 bg-yellow-400/20 border-yellow-400/30 font-bold" };
+  }
   if (movie.vote_average >= 8.0) {
     return { label: "Critically Acclaimed", color: "text-amber-300 bg-amber-300/10 border-amber-300/20" };
   }
-  if (movieYear >= currentYear - 1) {
-    return { label: "Recently Added", color: "text-emerald-400 bg-emerald-400/10 border-emerald-400/20" };
+  
+  // 2. Freshness (Note: We only have 'year' from the API, so we use currentYear instead of exact months)
+  if (movieYear >= currentYear) {
+    return { label: "Newly Added", color: "text-emerald-400 bg-emerald-400/10 border-emerald-400/20" };
   }
-  if (movie.vote_average >= 7.0) {
+  
+  // 3. Good Rating (User requested > 6)
+  if (movie.vote_average > 6.0) {
     return { label: "Highly Rated", color: "text-sky-400 bg-sky-400/10 border-sky-400/20" };
   }
-  if (movieYear <= 1990) {
+  
+  // 4. Eras
+  if (movieYear <= 1980) {
+    return { label: "Golden Age", color: "text-pink-400 bg-pink-400/10 border-pink-400/20" };
+  }
+  if (movieYear <= 2000) {
     return { label: "Classic", color: "text-purple-400 bg-purple-400/10 border-purple-400/20" };
   }
+  
+  // 5. Special Cases
+  if (movie.vote_average === 0) {
+    return { label: "Unrated", color: "text-[#A0A0A0] bg-[#2A2A2A]/40 border-[#2A2A2A]" };
+  }
+  
   return null;
 }
 

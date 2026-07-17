@@ -6,7 +6,7 @@
   <img src="https://img.shields.io/badge/scikit--learn-F7931E?style=for-the-badge&logo=scikit-learn&logoColor=white" alt="scikit-learn" />
 </p>
 
-<h1 align="center">🎬 Movie Recommender</h1>
+<h1 align="center">Irfan</h1>
 
 <p align="center">
   <strong>A full-stack hybrid movie recommendation engine</strong><br/>
@@ -36,7 +36,7 @@ The system is composed of three layers:
 - **Rich content features** — genres, directors, cast, keywords (TF-IDF), plot embeddings (`all-MiniLM-L6-v2`), language, runtime, and rating
 - **Collaborative filtering** — Alternating Least Squares (ALS) trained on positive ratings (≥ 4.0) from the MovieLens 32M dataset
 - **Personalised recommendations** — logged-in users get tailored picks based on watched history, favourite directors/actors, and genre preferences
-- **Full-stack web app** — responsive Next.js frontend with search, discover filters, movie detail pages, and user authentication
+- **Full-stack web app** — responsive Next.js frontend featuring an interactive Taste Profile dashboard, smart movie tagging (e.g., Masterpiece, Golden Age), discover filters, and user authentication
 - **RESTful API** — FastAPI backend with JWT authentication, Swagger docs, health checks, and database stats
 - **Flexible data pipeline** — fetch any slice of TMDB's catalog by genre, language, country, date range, person, or any combination
 - **Incremental ingestion** — only fetches/enriches/rates movies not already in the database

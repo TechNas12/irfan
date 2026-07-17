@@ -40,7 +40,7 @@ function getIcon(iconName?: string) {
 export default function Home() {
   const { user } = useAuth();
   const [genres, setGenres] = useState<Genre[]>([]);
-  
+
   // Config-driven row data
   const [rowData, setRowData] = useState<Record<string, MovieCardType[]>>({});
   const [isLoadingMain, setIsLoadingMain] = useState(true);
@@ -54,7 +54,7 @@ export default function Home() {
   const [filteredMovies, setFilteredMovies] = useState<MovieCardType[]>([]);
   const [isLoadingFiltered, setIsLoadingFiltered] = useState(false);
   const [queryTime, setQueryTime] = useState<number | null>(null);
-  
+
   const filterSectionRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -156,7 +156,7 @@ export default function Home() {
         {/* Background Gradients */}
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-[400px] bg-gradient-to-b from-[#D4A017]/10 via-[#0A0A0A]/20 to-[#0A0A0A] blur-3xl -z-10"></div>
         <div className="absolute top-0 left-0 w-64 h-64 bg-[#D4A017]/5 rounded-full blur-[100px] -z-10 animate-float"></div>
-        
+
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-20">
           <h1 className="font-[family-name:var(--font-playfair)] text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight text-white mb-6 animate-fade-in-up">
             Discover Your Next <br className="md:hidden" />
@@ -164,7 +164,7 @@ export default function Home() {
               Favorite Movie
             </span>
           </h1>
-          
+
           <div className="animate-fade-in-up mt-8" style={{ animationDelay: "150ms" }}>
             <SearchBar />
           </div>
@@ -173,8 +173,8 @@ export default function Home() {
 
       {/* Inline Filter Bar */}
       <div id="discover" ref={filterSectionRef}>
-        <DiscoverFilterBar 
-          genres={genres} 
+        <DiscoverFilterBar
+          genres={genres}
           onFiltersChange={handleFiltersChange}
           isLoading={isLoadingFiltered}
         />
@@ -183,9 +183,9 @@ export default function Home() {
       {/* Main Content Area */}
       <div className="mt-8 transition-all duration-500 min-h-[50vh]">
         {isFiltering ? (
-          <PersonalisedGrid 
-            results={filteredMovies} 
-            isLoading={isLoadingFiltered} 
+          <PersonalisedGrid
+            results={filteredMovies}
+            isLoading={isLoadingFiltered}
             queryTime={queryTime}
             onClearFilters={handleClearFilters}
           />
@@ -194,7 +194,7 @@ export default function Home() {
             {personalMovies.length > 0 && (
               <div className="animate-fade-in-up" style={{ animationDelay: `0ms` }}>
                 <MovieCarousel
-                  title="✨ Personalised For You"
+                  title="Personalised For You"
                   icon={getIcon("star")}
                   movies={personalMovies}
                   isLoading={isLoadingPersonal}
@@ -208,8 +208,8 @@ export default function Home() {
                   icon={getIcon(row.icon)}
                   movies={rowData[row.id] || []}
                   isLoading={isLoadingMain}
-                  // Optionally hide seeAllHref since we want to keep them on page
-                  // seeAllHref={row.seeAllHref} 
+                // Optionally hide seeAllHref since we want to keep them on page
+                // seeAllHref={row.seeAllHref} 
                 />
               </div>
             ))}

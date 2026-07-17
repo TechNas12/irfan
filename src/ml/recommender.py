@@ -135,15 +135,18 @@ class HybridRecommender:
         # Get scores from each model
         content_scores = self._content_scores(anchor_movie_id) if anchor_movie_id else {}
         collab_scores  = self._collab_scores(anchor_movie_id)  if anchor_movie_id else {}
-        pref_scores    = self._preference_scores(filters)       if filters else {}
+        
+        # Always compute preference scores if filters exist, OR if it's the discover phase (no anchor)
+        if filters or not anchor_movie_id:
+            pref_scores = self._preference_scores(filters or {})
+        else:
+            pref_scores = {}
 
         # Determine candidate pool
         if anchor_movie_id:
             candidates = set(content_scores.keys())
-        elif pref_scores:
-            candidates = set(pref_scores.keys())
         else:
-            candidates = set(self.content_ids.tolist())
+            candidates = set(pref_scores.keys())
 
         # Apply genre filter if provided
         if filters.get("genres"):
@@ -200,7 +203,13 @@ class HybridRecommender:
         # Sort and return top-n
         # Sort by score descending, then by raw preference score as tiebreaker
         results.sort(key=lambda x: (x["score"], x.get("pref_boost", 0.0)), reverse=True)
-        return results[:n]
+        top_n = results[:n]
+
+        # FALLBACK: if discover phase and zero results, fallback to popular movies without filters
+        if not top_n and not anchor_movie_id and filters:
+            return self.recommend(anchor_movie_id=None, filters=None, n=n, exclude_ids=exclude_ids)
+
+        return top_n
 
     # ── User personalised recommendation ────────────────────────────────
     def recommend_for_user(
