@@ -106,3 +106,11 @@ class PreferenceResponse(BaseModel):
 class PersonSearchResult(BaseModel):
     id: int
     name: str
+
+class TelegramLinkResponse(BaseModel):
+    url: str
+    expires_in: int
+
+class TelegramStatusResponse(BaseModel):
+    connected: bool
+    telegram_chat_id: Optional[str] = None

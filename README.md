@@ -2,6 +2,7 @@
   <img src="https://img.shields.io/badge/python-3.12+-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python" />
   <img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" />
   <img src="https://img.shields.io/badge/Next.js_16-000000?style=for-the-badge&logo=next.js&logoColor=white" alt="Next.js" />
+  <img src="https://img.shields.io/badge/Telegram_Bot-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram" />
   <img src="https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite" />
   <img src="https://img.shields.io/badge/scikit--learn-F7931E?style=for-the-badge&logo=scikit-learn&logoColor=white" alt="scikit-learn" />
 </p>
@@ -9,8 +10,8 @@
 <h1 align="center">Irfan</h1>
 
 <p align="center">
-  <strong>A full-stack hybrid movie recommendation engine</strong><br/>
-  Collaborative filtering · Content-based similarity · Personalised user profiles<br/>
+  <strong>A full-stack hybrid movie recommendation engine with Telegram bot integration</strong><br/>
+  Collaborative filtering · Content-based similarity · Personalised user profiles · Telegram bot<br/>
   Powered by MovieLens 32M ratings, TMDB metadata, and sentence-transformer embeddings
 </p>
 
@@ -27,6 +28,7 @@ The system is composed of three layers:
 | **Data Pipeline** | Python, async TMDB client, MovieLens CSV | Fetch, enrich, and store ~10K movies |
 | **REST API** | FastAPI, SQLAlchemy, JWT auth | Serve recommendations, search, user preferences |
 | **Web Frontend** | Next.js 16, React 19, Tailwind CSS 4 | Browse, search, discover, and get personalised picks |
+| **Telegram Bot** | python-telegram-bot, inline keyboards | Trending movies, personalised carousel, account linking |
 
 ---
 
@@ -36,12 +38,13 @@ The system is composed of three layers:
 - **Rich content features** — genres, directors, cast, keywords (TF-IDF), plot embeddings (`all-MiniLM-L6-v2`), language, runtime, and rating
 - **Collaborative filtering** — Alternating Least Squares (ALS) trained on positive ratings (≥ 4.0) from the MovieLens 32M dataset
 - **Personalised recommendations** — logged-in users get tailored picks based on watched history, favourite directors/actors, and genre preferences
+- **Telegram bot integration** — linked accounts get `/trending` (top 10 by popularity) and `/discover` (personalised carousel with inline keyboard navigation and TMDB posters)
 - **Full-stack web app** — responsive Next.js frontend featuring an interactive Taste Profile dashboard, smart movie tagging (e.g., Masterpiece, Golden Age), discover filters, and user authentication
 - **RESTful API** — FastAPI backend with JWT authentication, Swagger docs, health checks, and database stats
 - **Flexible data pipeline** — fetch any slice of TMDB's catalog by genre, language, country, date range, person, or any combination
 - **Incremental ingestion** — only fetches/enriches/rates movies not already in the database
 - **Preference-based fallback** — when no anchor movie is provided, ranks candidates using a Bayesian average of rating and popularity
-- **Structured logging** — all pipeline output is written via `structlog`
+- **Structured logging** — all pipeline output is written via `structlog`; Telegram bot logs to `logs/telegram_bot.log`
 
 ---
 
@@ -65,17 +68,24 @@ The system is composed of three layers:
 │  └──────────┘  └──────────────┘  └──────────┘  └──────────────────┘   │
 │                          │                                             │
 │              ┌───────────▼──────────────┐                              │
-│              │   HybridRecommender      │                              │
-│              │  ┌────────┐ ┌─────────┐  │                              │
-│              │  │Content │ │ Collab  │  │                              │
-│              │  │ Model  │ │ Model   │  │                              │
-│              │  └────────┘ └─────────┘  │                              │
+│              │   HybridRecommender      │◄──────┐                     │
+│              │  ┌────────┐ ┌─────────┐  │       │                     │
+│              │  │Content │ │ Collab  │  │       │                     │
+│              │  │ Model  │ │ Model   │  │       │                     │
+│              │  └────────┘ └─────────┘  │       │                     │
+│              └──────────────────────────┘       │ shared instance     │
+│                                                  │                     │
+│              ┌──────────────────────────┐       │                     │
+│              │   Telegram Bot (polling) │───────┘                     │
+│              │  /start · /trending      │                              │
+│              │  /discover (carousel)    │                              │
 │              └──────────────────────────┘                              │
 └───────────────────────────┬─────────────────────────────────────────────┘
                             │ SQLAlchemy ORM
 ┌───────────────────────────▼─────────────────────────────────────────────┐
 │                        SQLite Database                                  │
 │  movies · genres · people · keywords · ratings · users · preferences    │
+│  telegram_links                                                         │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -96,16 +106,22 @@ movie-recommender/
 │   │   │   ├── movies.py          # GET /movie/{id}, /search, /genres, /db/stats
 │   │   │   ├── recommend.py       # POST /recommend (anchor-based)
 │   │   │   ├── preferences.py     # GET|PUT /preferences, /people/search, /languages
-│   │   │   └── personal.py        # POST /recommend/personal (user-tailored)
+│   │   │   ├── personal.py        # POST /recommend/personal (user-tailored)
+│   │   │   └── telegram.py        # GET /telegram/link, /telegram/status, DELETE /telegram/unlink
 │   │   ├── auth.py                # JWT authentication & password hashing
 │   │   ├── enricher.py            # DB → API response enrichment
-│   │   ├── main.py                # FastAPI entry point + lifespan
+│   │   ├── main.py                # FastAPI entry point + lifespan (starts bot)
 │   │   └── schemas.py             # Pydantic request/response models
 │   │
 │   ├── models/                    # SQLAlchemy ORM layer
 │   │   ├── base.py                # Declarative base + engine setup
 │   │   ├── movie.py               # Movie, Genre, Person, Keyword, Rating, etc.
-│   │   └── user.py                # User, UserPreference, UserWatchedMovie
+│   │   ├── user.py                # User, UserPreference, UserWatchedMovie
+│   │   └── telegram.py            # TelegramLink (temporary link tokens)
+│   │
+│   ├── telegram/                  # Telegram bot (runs inside FastAPI process)
+│   │   ├── __init__.py
+│   │   └── bot.py                 # /start, /trending, /discover (carousel)
 │   │
 │   ├── pipeline/                  # Data ingestion from TMDB + MovieLens
 │   │   ├── client.py              # Async TMDB API client (httpx + retry logic)
@@ -120,8 +136,6 @@ movie-recommender/
 │   │   ├── collab_model.py        # ALS training on user-item interactions
 │   │   ├── content_model.py       # L2-normalized content matrix
 │   │   └── recommender.py         # HybridRecommender — blends all signals
-│   │
-│   ├── bot/                       # Chatbot / agent integration (experimental)
 │   │
 │   └── utils/
 │       └── logger.py              # structlog configuration
@@ -140,7 +154,8 @@ movie-recommender/
 │   └── ml_artifacts/              # Trained model pickles
 │
 ├── ml-32m/                        # MovieLens 32M dataset (gitignored)
-├── logs/                          # Pipeline logs (gitignored)
+├── logs/                          # Pipeline + Telegram bot logs (gitignored)
+│   └── telegram_bot.log           # Telegram bot debug/error log
 ├── test/                          # API endpoint tests
 │
 ├── run_pipeline.py                # Step 1 — Fetch, enrich, store, sync ratings
@@ -186,6 +201,11 @@ Create a `.env` file in the project root:
 
 ```env
 TMDB_BEARER_TOKEN=your_tmdb_bearer_token_here
+SECRET_KEY=your_jwt_secret_key
+
+# Optional — Telegram Bot
+TELEGRAM_BOT_TOKEN=your-telegram-bot-token
+TELEGRAM_BOT_USERNAME=YourBotUsername
 ```
 
 ### 3. Download MovieLens 32M
@@ -236,10 +256,12 @@ FETCH_COUNT = 200
 ### Starting the API Server
 
 ```bash
-uvicorn src.api.main:app --reload
+uv run uvicorn src.api.main:app --reload
 ```
 
 The API will be available at `http://localhost:8000` with interactive docs at [`/docs`](http://localhost:8000/docs).
+
+> **Note:** The Telegram bot starts automatically inside the FastAPI process — no separate process needed. You will see `Telegram bot started (polling inside FastAPI process).` in the console.
 
 ### Starting the Web Frontend
 
@@ -322,6 +344,62 @@ Each result is a dict:
 | `PUT` | `/preferences` | Update languages, genres, watched movies, favourites |
 | `GET` | `/preferences/people/search` | Search directors/actors by name |
 | `GET` | `/preferences/languages` | List all available languages |
+
+### Telegram Integration
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/telegram/link` | Generate a one-time deep-link to connect Telegram (auth required) |
+| `GET` | `/telegram/status` | Check if Telegram is connected (auth required) |
+| `DELETE` | `/telegram/unlink` | Disconnect Telegram account (auth required) |
+
+---
+
+## 🤖 Telegram Bot
+
+The Telegram bot runs embedded inside the FastAPI process (single `uvicorn` command). It shares the `HybridRecommender` instance directly — no HTTP overhead.
+
+### Setup
+
+1. Create a bot via [@BotFather](https://t.me/BotFather) on Telegram
+2. Add the credentials to your `.env`:
+   ```env
+   TELEGRAM_BOT_TOKEN=your-token-from-botfather
+   TELEGRAM_BOT_USERNAME=YourBotUsername
+   ```
+3. Start the API server — the bot starts automatically
+
+### Commands
+
+| Command | Description |
+|---|---|
+| `/start <token>` | Link your Telegram account (via deep-link from the web app's Profile → Integrations page) |
+| `/trending` | Top 10 movies by TMDB popularity with ratings and web app links |
+| `/discover` | Interactive carousel of 8 personalised movie recommendations with TMDB posters, inline keyboard navigation (⬅️ Prev / Next ➡️) |
+
+### Account Linking Flow
+
+```
+User clicks "Connect Telegram" on web app
+        │
+        ▼
+Backend generates a one-time token → deep-link: t.me/BotName?start=TOKEN
+        │
+        ▼
+User opens link in Telegram → bot receives /start TOKEN
+        │
+        ▼
+Bot validates token, links telegram_chat_id to user account
+        │
+        ▼
+User can now use /discover for personalised recommendations
+```
+
+### Logging
+
+The bot writes structured logs to two destinations:
+- **Console** — `[TG] INFO` prefixed lines in the uvicorn terminal
+- **File** — `logs/telegram_bot.log` (DEBUG level, includes full tracebacks)
 
 ---
 
@@ -436,6 +514,7 @@ SQLite database at `data/movies.db`, managed via SQLAlchemy ORM.
 | `passlib[bcrypt]` | Password hashing |
 | `structlog` | Structured logging |
 | `python-dotenv` | Environment variable loading |
+| `python-telegram-bot` | Telegram Bot API (polling + inline keyboards) |
 
 ### Frontend (TypeScript)
 

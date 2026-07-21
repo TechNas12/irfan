@@ -9,6 +9,7 @@ dependencies = [
     "fastapi>=0.139.0",
     "httpx[http2]>=0.28.1",
     "implicit>=0.7.3",
+    "litellm>=1.92.0",
     "numpy>=2.5.0",
     "pandas>=3.0.3",
     "passlib[bcrypt]>=1.7.4",
@@ -23,4 +24,5 @@ dependencies = [
     "sqlalchemy>=2.0.51",
     "structlog>=26.1.0",
     "uvicorn>=0.51.0",
+    "python-telegram-bot>=22.0",
 ]

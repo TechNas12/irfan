@@ -11,6 +11,7 @@ class User(Base):
     hashed_password = Column(String, nullable=False)
     avatar_style = Column(String, default="bottts-neutral")
     accent_color = Column(String, default="#D4A017")
+    telegram_chat_id = Column(String, unique=True, nullable=True, index=True)
 
     ratings = relationship("Rating", back_populates="user")
     preference = relationship("UserPreference", back_populates="user", uselist=False)

@@ -16,6 +16,7 @@ movies
 ├── original_language   TEXT                           (ISO 639-1 code e.g. "en", "hi")
 ├── overview            TEXT                           (plot summary)
 ├── tagline             TEXT                           (one-liner)
+├── poster_path         TEXT                           (TMDB poster path, nullable)
 └── collection_id       INTEGER     FK → collections.id (nullable)
 
 
@@ -25,13 +26,40 @@ users
 ├── id                  INTEGER     PRIMARY KEY AUTOINCREMENT
 ├── username            TEXT        UNIQUE NOT NULL    (indexed)
 ├── email               TEXT        UNIQUE NOT NULL    (indexed)
-└── hashed_password     TEXT        NOT NULL
+├── hashed_password     TEXT        NOT NULL
+├── avatar_style        TEXT        DEFAULT 'bottts-neutral'
+└── accent_color        TEXT        DEFAULT '#D4A017'
 
 ratings
 ├── id                  INTEGER     PRIMARY KEY AUTOINCREMENT
 ├── movie_id            INTEGER     FK → movies.id     (indexed)
 ├── user_id             INTEGER     FK → users.id      (indexed)
 └── rating              REAL        NOT NULL
+
+user_preferences
+├── id                  INTEGER     PRIMARY KEY AUTOINCREMENT
+├── user_id             INTEGER     FK → users.id      (unique, not null)
+├── preferred_languages TEXT        DEFAULT '[]'       (JSON array)
+├── dubbed_languages    TEXT        DEFAULT '[]'       (JSON array)
+├── preferred_genres    TEXT        DEFAULT '[]'       (JSON array)
+├── created_at          DATETIME
+└── updated_at          DATETIME
+
+user_watched_movies
+├── id                  INTEGER     PRIMARY KEY AUTOINCREMENT
+├── user_id             INTEGER     FK → users.id      (indexed)
+├── movie_id            INTEGER     FK → movies.id     (indexed)
+├── rating              REAL        NOT NULL           (1.0 - 10.0)
+└── added_at            DATETIME
+    UNIQUE (user_id, movie_id)
+
+user_favourite_people
+├── id                  INTEGER     PRIMARY KEY AUTOINCREMENT
+├── user_id             INTEGER     FK → users.id      (indexed)
+├── person_id           INTEGER     FK → people.id     (indexed)
+├── role                TEXT        NOT NULL           ('director' or 'actor')
+└── added_at            DATETIME
+    UNIQUE (user_id, person_id, role)
 
 
 # ── LOOKUP TABLES ──────────────────────────────────────────────
@@ -98,6 +126,9 @@ movies      →  keywords          many-to-many   (via movie_keywords)
 movies      →  countries         many-to-many   (via movie_countries)
 
 users       →  ratings           one-to-many    (a user has many ratings)
+users       →  user_preferences  one-to-one     (a user has one preference record)
+users       →  user_watched_movies one-to-many  (a user has many watched movies)
+users       →  user_favourite_people one-to-many (a user has many favourite people)
 ratings     →  users             many-to-one    (a rating belongs to a user)
 ratings     →  movies            many-to-one    (a rating belongs to a movie)
 

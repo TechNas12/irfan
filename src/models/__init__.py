@@ -7,6 +7,7 @@ from src.models.movie import (
 )
 from src.models.user import User
 from src.models.preference import UserPreference, UserWatchedMovie, UserFavouritePerson
+from src.models.telegram import TelegramLink
 
 __all__ = [
     "Base", "engine", "SessionLocal", "get_session", "init_db",
@@ -14,5 +15,6 @@ __all__ = [
     "Country", "Collection",
     "MovieGenre", "MovieCast", "MovieDirector",
     "MovieKeyword", "MovieCountry", "Rating", "User",
-    "UserPreference", "UserWatchedMovie", "UserFavouritePerson"
+    "UserPreference", "UserWatchedMovie", "UserFavouritePerson",
+    "TelegramLink"
 ]

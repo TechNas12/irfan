@@ -84,3 +84,13 @@ export interface UserPreferences {
   favourite_directors: PersonResult[];
   favourite_actors: PersonResult[];
 }
+
+export interface TelegramLinkResponse {
+  url: string;
+  expires_in: number;
+}
+
+export interface TelegramStatusResponse {
+  connected: boolean;
+  telegram_chat_id?: string;
+}

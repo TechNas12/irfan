@@ -9,10 +9,10 @@ import { getAvatarUrl } from "@/lib/avatars";
 
 const NAV_ITEMS = [
   { name: "Overview", href: "/profile" },
-  { name: "Bot Connector", href: "/profile/bot-connector" },
   { name: "Discover", href: "/profile/discover" },
   { name: "Taste Builder", href: "/profile/preferences" },
   { name: "Database", href: "/profile/database" },
+  { name: "Integrations", href: "/profile/integrations" },
   { name: "Settings", href: "/profile/settings" },
 ];
 

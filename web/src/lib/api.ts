@@ -7,6 +7,8 @@ import {
   Genre,
   UserPreferences,
   PersonResult,
+  TelegramLinkResponse,
+  TelegramStatusResponse,
 } from "./types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -108,4 +110,10 @@ export const api = {
     fetchAPI<RecommendResponse>(`/recommend/personal?n=${n}`, {
       method: "POST",
     }),
+
+  getTelegramLink: () => fetchAPI<TelegramLinkResponse>("/telegram/link"),
+
+  getTelegramStatus: () => fetchAPI<TelegramStatusResponse>("/telegram/status"),
+
+  disconnectTelegram: () => fetchAPI<any>("/telegram/disconnect", { method: "POST" }),
 };
