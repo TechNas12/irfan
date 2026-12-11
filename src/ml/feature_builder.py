@@ -10,12 +10,14 @@ from src.utils.logger import log
 
 
 # ── Constants ────────────────────────────────────────────────────────
-TOP_LANGUAGES       = ["en", "hi", "te", "mr", "ta", "ja", "ko", "bn", "fr", "zh", "es", "it", "ml", "tl", "cn"]
-TOP_DIRECTORS_COUNT = 200
+TOP_LANGUAGES       = ["en", "hi", "te", "mr", "ta", "ja", "ko", "bn", "fr", "zh", "es", "it", "ml", "tl", "cn",
+                       "gu", "kn", "pa"]
+UNKNOWN_DIRECTOR    = "Unknown Director"
+MIN_DIRECTOR_FILMS  = 2      # a director column is only useful if >= 2 movies share it
 TOP_CAST_COUNT      = 500
 MAX_KEYWORD_FEATURES = 500
 SENTENCE_MODEL      = "all-MiniLM-L6-v2"
-ARTIFACTS_DIR       = Path("data/ml_artifacts")
+from config.settings import BASELINE_ARTIFACTS_DIR as ARTIFACTS_DIR
 
 # ── Feature weights ──────────────────────────────────────────────────
 WEIGHTS = {
@@ -29,14 +31,16 @@ WEIGHTS = {
 }
 
 
-def build_features(df: pd.DataFrame):
+def build_features(df: pd.DataFrame, weights: dict = None):
+    weights = {**WEIGHTS, **(weights or {})}
     log("\n🔧 Building feature matrix...")
+    log(f"   Block weights      : {weights}")
     df = df.copy()
 
     # ── 1. Fill nulls ────────────────────────────────────────────────
     median_year        = df["release_year"].median()
     df["release_year"] = df["release_year"].fillna(median_year)
-    df["director"]     = df["director"].fillna("Unknown Director")
+    df["director"]     = df["director"].fillna(UNKNOWN_DIRECTOR)
     df["runtime"]      = df["runtime"].clip(upper=300)
     df["cast"]         = df["cast"].apply(lambda x: x if isinstance(x, list) else [])
     df["text"]         = df["text"].fillna("")
@@ -49,18 +53,13 @@ def build_features(df: pd.DataFrame):
     log(f"   Genre features     : {len(genre_names)}")
 
     # ── 3. Language ──────────────────────────────────────────────────
+    # No shared "other" column: a catch-all one-hot makes every rare-language
+    # film look alike. Languages outside the list simply get no language feature.
     log("   Encoding languages...")
-    def encode_language(lang):
-        return lang if lang in TOP_LANGUAGES else "other"
-
-    df["language_bucket"] = df["original_language"].apply(encode_language)
-    lang_dummies = pd.get_dummies(df["language_bucket"], prefix="lang")
-    for lang in TOP_LANGUAGES + ["other"]:
-        col = f"lang_{lang}"
-        if col not in lang_dummies.columns:
-            lang_dummies[col] = 0
-    lang_matrix = csr_matrix(lang_dummies.values.astype(np.float32))
-    lang_names  = list(lang_dummies.columns)
+    lang_names  = [f"lang_{lang}" for lang in TOP_LANGUAGES]
+    lang_matrix = csr_matrix(np.column_stack([
+        (df["original_language"] == lang).values for lang in TOP_LANGUAGES
+    ]).astype(np.float32))
     log(f"   Language features  : {len(lang_names)}")
 
     # ── 4. Numerical ─────────────────────────────────────────────────
@@ -84,17 +83,23 @@ def build_features(df: pd.DataFrame):
     log(f"   Keyword features   : {len(keyword_names)}")
 
     # ── 6. Director ──────────────────────────────────────────────────
+    # Every director with >= MIN_DIRECTOR_FILMS movies gets a column. One-off
+    # and unknown directors get none: the old shared "other_director" column
+    # (weight 4, ~60% of the catalog) made unrelated films look similar.
     log("   Encoding directors...")
-    top_directors = (
-        df["director"].value_counts()
-        .head(TOP_DIRECTORS_COUNT).index.tolist()
+    counts = df["director"].value_counts()
+    directors = sorted(
+        d for d, c in counts.items()
+        if c >= MIN_DIRECTOR_FILMS and d != UNKNOWN_DIRECTOR
     )
-    df["director_bucket"] = df["director"].apply(
-        lambda x: x if x in top_directors else "other_director"
+    dir_index = {d: i for i, d in enumerate(directors)}
+    rows = [i for i, d in enumerate(df["director"]) if d in dir_index]
+    cols = [dir_index[d] for d in df["director"] if d in dir_index]
+    director_matrix = csr_matrix(
+        (np.ones(len(rows), dtype=np.float32), (rows, cols)),
+        shape=(len(df), len(directors)),
     )
-    dir_dummies     = pd.get_dummies(df["director_bucket"], prefix="dir")
-    director_matrix = csr_matrix(dir_dummies.values.astype(np.float32))
-    director_names  = list(dir_dummies.columns)
+    director_names = [f"dir_{d}" for d in directors]
     log(f"   Director features  : {len(director_names)}")
 
     # ── 7. Cast ──────────────────────────────────────────────────────
@@ -134,13 +139,13 @@ def build_features(df: pd.DataFrame):
         return csr_matrix(matrix * weight)
 
     feature_matrix = hstack([
-        w(csr_matrix(genre_matrix.astype(np.float32)), WEIGHTS["genre"]),
-        w(lang_matrix,                                  WEIGHTS["language"]),
-        w(numerical_matrix,                             WEIGHTS["numerical"]),
-        w(keyword_matrix,                               WEIGHTS["keywords"]),
-        w(director_matrix,                              WEIGHTS["director"]),
-        w(csr_matrix(cast_matrix.astype(np.float32)),  WEIGHTS["cast"]),
-        w(text_matrix,                                  WEIGHTS["text"]),
+        w(csr_matrix(genre_matrix.astype(np.float32)), weights["genre"]),
+        w(lang_matrix,                                  weights["language"]),
+        w(numerical_matrix,                             weights["numerical"]),
+        w(keyword_matrix,                               weights["keywords"]),
+        w(director_matrix,                              weights["director"]),
+        w(csr_matrix(cast_matrix.astype(np.float32)),  weights["cast"]),
+        w(text_matrix,                                  weights["text"]),
     ])
 
     feature_names = (
@@ -157,17 +162,19 @@ def build_features(df: pd.DataFrame):
     return feature_matrix, movie_ids, feature_names
 
 
-def save_features(feature_matrix, movie_ids, feature_names):
-    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
-    joblib.dump(feature_matrix, ARTIFACTS_DIR / "feature_matrix.pkl")
-    joblib.dump(movie_ids,      ARTIFACTS_DIR / "movie_ids.pkl")
-    joblib.dump(feature_names,  ARTIFACTS_DIR / "feature_names.pkl")
-    log(f"💾 Saved feature artifacts to {ARTIFACTS_DIR}")
+def save_features(feature_matrix, movie_ids, feature_names, out_dir: Path = None):
+    out_dir = Path(out_dir or ARTIFACTS_DIR)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    joblib.dump(feature_matrix, out_dir / "feature_matrix.pkl")
+    joblib.dump(movie_ids,      out_dir / "movie_ids.pkl")
+    joblib.dump(feature_names,  out_dir / "feature_names.pkl")
+    log(f"💾 Saved feature artifacts to {out_dir}")
 
 
-def load_features():
-    feature_matrix = joblib.load(ARTIFACTS_DIR / "feature_matrix.pkl")
-    movie_ids      = joblib.load(ARTIFACTS_DIR / "movie_ids.pkl")
-    feature_names  = joblib.load(ARTIFACTS_DIR / "feature_names.pkl")
+def load_features(out_dir: Path = None):
+    out_dir = Path(out_dir or ARTIFACTS_DIR)
+    feature_matrix = joblib.load(out_dir / "feature_matrix.pkl")
+    movie_ids      = joblib.load(out_dir / "movie_ids.pkl")
+    feature_names  = joblib.load(out_dir / "feature_names.pkl")
     log(f"📂 Loaded feature matrix: {feature_matrix.shape}")
     return feature_matrix, movie_ids, feature_names

@@ -54,7 +54,7 @@ export default function ProfileLayout({ children }: { children: React.ReactNode 
           </div>
 
           <nav className="profile__nav" aria-label="Profile">
-            {NAV_ITEMS.map((item) => (
+            {[...NAV_ITEMS, ...(user.is_admin ? [{ name: "Admin console", href: "/admin" }] : [])].map((item) => (
               <Link key={item.name} href={item.href} aria-current={pathname === item.href ? "page" : undefined}>
                 {item.name}
               </Link>

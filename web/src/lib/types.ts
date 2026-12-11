@@ -4,6 +4,7 @@ export interface User {
   email: string;
   avatar_style: string;
   accent_color: string;
+  is_admin?: boolean;
 }
 
 export interface MovieCard {

@@ -59,6 +59,7 @@ class UserResponse(BaseModel):
     email: str
     avatar_style: str = "bottts-neutral"
     accent_color: str = "#D4A017"
+    is_admin: bool = False
 
     class Config:
         from_attributes = True

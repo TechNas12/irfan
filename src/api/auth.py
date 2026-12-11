@@ -57,3 +57,10 @@ def get_current_user(token: str = Depends(oauth2_scheme), db = Depends(get_db)):
     if user is None:
         raise credentials_exception
     return user
+
+
+def require_admin(user: User = Depends(get_current_user)):
+    """Dependency for every /admin route: 401 without a valid token, 403 for non-admins."""
+    if not getattr(user, "is_admin", False):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required")
+    return user

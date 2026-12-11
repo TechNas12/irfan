@@ -19,8 +19,17 @@ dependencies = [
     "python-multipart>=0.0.32",
     "requests>=2.34.2",
     "scikit-learn>=1.9.0",
-    "sentence-transformers>=5.6.0",
     "sqlalchemy>=2.0.51",
     "structlog>=26.1.0",
     "uvicorn>=0.51.0",
 ]
+
+[dependency-groups]
+# Only needed to (re)build ML features/embeddings, not to serve the API.
+# The Docker image skips it (uv sync --no-default-groups) to avoid pulling PyTorch.
+train = [
+    "sentence-transformers>=5.6.0",
+]
+
+[tool.uv]
+default-groups = ["train"]

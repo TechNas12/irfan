@@ -1,0 +1,13 @@
+{$DOMAIN} {
+	encode gzip zstd
+
+	# FastAPI: /api/health → api:8000/health
+	handle_path /api/* {
+		reverse_proxy api:8000
+	}
+
+	# Everything else: the Next.js site
+	handle {
+		reverse_proxy web:3000
+	}
+}
