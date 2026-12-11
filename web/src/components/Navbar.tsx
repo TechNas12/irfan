@@ -4,84 +4,132 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/AuthContext";
+import { HOMEPAGE_ROWS } from "@/lib/homepageConfig";
+import { MovieCard as MovieCardType } from "@/lib/types";
 
+/* nav-mega: one fixed, opaque bar on the page's .wrap; "Browse" opens a full-width panel of shelves
+   and one picture card. The kit's system.js adds the phone sheet, Escape and aria-expanded. */
 export default function Navbar() {
-  const [health, setHealth] = useState<boolean | null>(null);
   const { user, logout } = useAuth();
+  const [health, setHealth] = useState<boolean | null>(null);
+  const [feature, setFeature] = useState<MovieCardType | null>(null);
 
   useEffect(() => {
+    api.checkHealth().then(() => setHealth(true)).catch(() => setHealth(false));
     api
-      .checkHealth()
-      .then(() => setHealth(true))
-      .catch(() => setHealth(false));
+      .recommend({ filters: { genres: ["Drama"], year_from: 1990 }, n: 1 })
+      .then((r) => setFeature(r.results[0] ?? null))
+      .catch(() => setFeature(null));
   }, []);
 
+  const mainHref = user ? "/profile/preferences" : "/auth?tab=register";
+
   return (
-    <div className="fixed top-4 left-0 right-0 z-50 flex justify-center px-4 pointer-events-none">
-      <nav className="w-full max-w-7xl pointer-events-auto bg-[#0A0A0A]/30 backdrop-blur-2xl border border-[#2A2A2A]/40 border-t-[#D4A017]/20 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.5)]">
-        <div className="px-6 md:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center">
-              <Link href="/" className="flex items-center gap-3 group cursor-pointer">
-                <span className="font-script text-3xl text-gold-gradient tracking-wide group-hover:opacity-80 transition-opacity duration-300 pr-4">
-                  Irfan
-                </span>
-              </Link>
-            </div>
-            <div className="flex items-center space-x-6">
-              <Link
-                href="/#discover"
-                className="relative text-[#A0A0A0] hover:text-[#D4A017] font-[family-name:var(--font-cormorant)] text-md font-medium tracking-widest transition-colors duration-300 cursor-pointer after:content-[''] after:absolute after:bottom-[-4px] after:left-0 after:w-0 after:h-[1px] after:bg-[#D4A017] after:transition-all after:duration-300 hover:after:w-full"
-              >
-                Discover
-              </Link>
-
-              {/* User Dropdown */}
-              <div className="relative group">
-                <div className="cursor-pointer text-[#A0A0A0] hover:text-[#D4A017] transition-colors duration-300 p-2">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
-                    <circle cx="12" cy="7" r="4"></circle>
-                  </svg>
+    <header className="nav">
+      <div className="wrap nav__bar">
+        <a className="skip-link" href="#top">Skip to content</a>
+        {/* a full load, so the landing page mounts its effect, diagram and moment */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a className="nav__logo" href="/">
+          <span className="mark" data-mark="arc" aria-hidden="true"></span>Irfan
+        </a>
+        <nav className="nav__links" aria-label="Main">
+          <div className="nav__item">
+            <Link className="nav__link" href="/browse">
+              Browse{" "}
+              <svg className="chev" viewBox="0 0 12 12" aria-hidden="true">
+                <path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </Link>
+            <div className="nav__menu">
+              <div className="wrap grid">
+                <div className="menu-col span-3">
+                  <p className="t-label">Shelves</p>
+                  {HOMEPAGE_ROWS.slice(0, 3).map((row) => (
+                    <Link key={row.id} href={`/browse#${row.id}`}>
+                      {row.title}
+                      <span>{shelfLine(row.id)}</span>
+                    </Link>
+                  ))}
                 </div>
-                
-                <div className="absolute right-0 mt-2 w-48 bg-[#111111] border border-[#2A2A2A]/40 rounded-xl shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-300 z-50 overflow-hidden">
-                  {user ? (
-                    <>
-                      <div className="px-4 py-3 border-b border-[#2A2A2A]/40 text-sm">
-                        <p className="text-[#FAFAFA] font-medium">{user.username}</p>
-                        <p className="text-[#A0A0A0] text-xs truncate">{user.email}</p>
-                      </div>
-                      <Link href="/profile" className="block px-4 py-2 text-sm text-[#A0A0A0] hover:text-[#D4A017] hover:bg-[#2A2A2A]/20 transition-colors">
-                        Profile
-                      </Link>
-                      <button onClick={logout} className="w-full text-left px-4 py-2 text-sm text-red-400 hover:text-red-300 hover:bg-[#2A2A2A]/20 transition-colors">
-                        Logout
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <Link href="/auth?tab=login" className="block px-4 py-2 text-sm text-[#A0A0A0] hover:text-[#D4A017] hover:bg-[#2A2A2A]/20 transition-colors">
-                        Login
-                      </Link>
-                      <Link href="/auth?tab=register" className="block px-4 py-2 text-sm text-[#A0A0A0] hover:text-[#D4A017] hover:bg-[#2A2A2A]/20 transition-colors">
-                        Register
-                      </Link>
-                    </>
-                  )}
+                <div className="menu-col span-3">
+                  <p className="t-label">More shelves</p>
+                  {HOMEPAGE_ROWS.slice(3).map((row) => (
+                    <Link key={row.id} href={`/browse#${row.id}`}>
+                      {row.title}
+                      <span>{shelfLine(row.id)}</span>
+                    </Link>
+                  ))}
                 </div>
-              </div>
-
-              <div className="flex items-center gap-2" title={health ? "API is connected" : "API disconnected"}>
-                <div className={`w-2 h-2 rounded-full transition-all duration-300 ${health === true ? "bg-[#04ff29] animate-glow-pulse" : health === false ? "bg-red-500" : "bg-[#A0A0A0]"}`}></div>
-                <span className="text-xs text-[#A0A0A0] hidden sm:block font-jetbrains tracking-wider">
-                  {health === true ? "Online" : health === false ? "Offline" : "Checking..."}
-                </span>
+                <div className="menu-col span-3">
+                  <p className="t-label">Find a film</p>
+                  <Link href="/browse#discover">
+                    Filters<span>By genre, year and language</span>
+                  </Link>
+                  <Link href={user ? "/profile/discover" : "/auth?tab=login"}>
+                    Your picks<span>A hundred films ranked for you</span>
+                  </Link>
+                </div>
+                {feature && (
+                  <Link className="menu-card span-3 start-10" href={`/movie/${feature.movie_id}`}>
+                    <div className="panel">
+                      {feature.poster_path && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img className="frame__img" src={`https://image.tmdb.org/t/p/w342${feature.poster_path}`} alt={`Poster of ${feature.title}`} />
+                      )}
+                    </div>
+                    <span className="t-card">{feature.title}</span>
+                    <span className="t-small muted">
+                      {feature.year} · {feature.genres?.slice(0, 2).join(", ")}
+                    </span>
+                  </Link>
+                )}
               </div>
             </div>
           </div>
+          <div className="nav__item">
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a full load of the landing page */}
+            <a className="nav__link" href="/#method">Method</a>
+          </div>
+          <div className="nav__item">
+            <Link className="nav__link" href={user ? "/profile/preferences" : "/auth?tab=register"}>Taste</Link>
+          </div>
+          <div className="nav__item">
+            <Link className="nav__link" href="/profile">Profile</Link>
+          </div>
+        </nav>
+        <div className="nav__actions">
+          <span className="nav__status" title={health ? "The recommender is online" : "The recommender is offline"}>
+            <i data-on={health === true ? "1" : health === false ? "0" : ""} aria-hidden="true"></i>
+            {health === null ? "Checking" : health ? "Online" : "Offline"}
+          </span>
+          {user ? (
+            <button type="button" className="nav__link" onClick={logout}>Sign out</button>
+          ) : (
+            <Link className="nav__link" href="/auth?tab=login">Sign in</Link>
+          )}
+          <Link className="btn btn--primary" href={mainHref}>
+            {user ? "Edit your taste profile" : "Build your taste profile"}
+          </Link>
         </div>
-      </nav>
-    </div>
+        <button className="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+            <path d="M2 5h14M2 13h14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+        </button>
+      </div>
+    </header>
   );
+}
+
+function shelfLine(id: string) {
+  switch (id) {
+    case "trending": return "Released in the last three months";
+    case "action": return "Chases, fights and heists";
+    case "drama": return "Character stories, rated well";
+    case "comedy": return "Films people rate as funny";
+    case "scifi": return "Space, time and other worlds";
+    case "thriller": return "Crime, suspense and twists";
+    default: return "";
+  }
 }

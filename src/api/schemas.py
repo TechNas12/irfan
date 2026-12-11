@@ -94,6 +94,7 @@ class WatchedMovieResponse(BaseModel):
 class PersonResponse(BaseModel):
     id: int
     name: str
+    profile_path: Optional[str] = None
 
 class PreferenceResponse(BaseModel):
     preferred_languages: List[str] = []
@@ -106,3 +107,10 @@ class PreferenceResponse(BaseModel):
 class PersonSearchResult(BaseModel):
     id: int
     name: str
+    profile_path: Optional[str] = None
+    film_count: int = 0
+    known_for: Optional[str] = None
+
+class LanguageStat(BaseModel):
+    code: str
+    count: int

@@ -9,10 +9,9 @@ import Link from "next/link";
 
 // ── InfoBlock (same style as database page / auth page) ──────────────
 const InfoBlock = ({ children, title }: { children: React.ReactNode; title?: string }) => (
-  <div className="w-full bg-[#111111]/80 backdrop-blur-xl border border-[#2A2A2A]/50 rounded-2xl shadow-2xl overflow-hidden relative">
-    <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-[var(--profile-accent)] to-transparent opacity-50"></div>
+  <div className="w-full bg-surface/80 border border-edge/50 rounded-2xl shadow-2xl overflow-hidden relative">
     <div className="p-6 md:p-8">
-      {title && <h2 className="text-xl font-[family-name:var(--font-cormorant)] text-[#FAFAFA] mb-6">{title}</h2>}
+      {title && <h2 className="text-xl font-sans text-ink mb-6">{title}</h2>}
       {children}
     </div>
   </div>
@@ -20,14 +19,14 @@ const InfoBlock = ({ children, title }: { children: React.ReactNode; title?: str
 
 // ── Stat Card ────────────────────────────────────────────────────────
 const StatCard = ({ icon, value, label, accent }: { icon: React.ReactNode; value: string | number; label: string; accent?: boolean }) => (
-  <div className="bg-[#0A0A0A]/50 border border-[#2A2A2A]/40 rounded-xl p-5 flex flex-col items-center text-center gap-3 group hover:border-[var(--profile-accent)]/30 transition-all">
-    <div className="w-10 h-10 rounded-lg bg-[color-mix(in_srgb,var(--profile-accent)_10%,transparent)] flex items-center justify-center text-[var(--profile-accent)] group-hover:scale-110 transition-transform">
+  <div className="bg-ground/50 border border-edge/40 rounded-xl p-5 flex flex-col items-center text-center gap-3 group hover:border-[var(--profile-accent)]/30 transition-all">
+    <div className="w-10 h-10 rounded-lg bg-[color-mix(in_srgb,var(--profile-accent)_10%,transparent)] flex items-center justify-center text-[var(--profile-accent)] transition-colors">
       {icon}
     </div>
-    <span className={`text-2xl font-jetbrains ${accent ? "text-[var(--profile-accent)]" : "text-[#FAFAFA]"}`}>
+    <span className={`text-2xl font-jetbrains ${accent ? "text-[var(--profile-accent)]" : "text-ink"}`}>
       {value}
     </span>
-    <span className="text-xs text-[#A0A0A0] uppercase tracking-wider">{label}</span>
+    <span className="text-xs text-muted">{label}</span>
   </div>
 );
 
@@ -106,7 +105,7 @@ export default function ProfileOverviewPage() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px]">
         <div className="w-12 h-12 border-2 border-[var(--profile-accent)] border-t-transparent rounded-full animate-spin"></div>
-        <p className="mt-4 text-[#A0A0A0] text-sm animate-pulse">Loading your profile...</p>
+        <p className="mt-4 text-muted text-sm animate-pulse">Loading your profile...</p>
       </div>
     );
   }
@@ -135,23 +134,23 @@ export default function ProfileOverviewPage() {
   return (
     <div className="space-y-8 animate-fade-in">
       {/* Header */}
-      <div className="border-b border-[#2A2A2A]/40 pb-6">
-        <h1 className="text-3xl font-[family-name:var(--font-cormorant)] text-gold-gradient mb-2">
+      <div className="border-b border-edge/40 pb-6">
+        <h1 className="text-3xl font-sans text-gold-gradient mb-2">
           Overview
         </h1>
-        <p className="text-[#A0A0A0]">
+        <p className="text-muted">
           Welcome back, {user.username}. Here's a summary of your Irfan profile.
         </p>
       </div>
 
       {/* Tabs Control */}
-      <div className="flex items-center gap-4 border-b border-[#2A2A2A]/40 pb-px">
+      <div className="flex items-center gap-4 border-b border-edge/40 pb-px">
         <button
           onClick={() => setActiveTab("dashboard")}
           className={`pb-3 text-sm font-medium transition-colors duration-200 border-b-2 ${
             activeTab === "dashboard"
               ? "border-[var(--profile-accent)] text-[var(--profile-accent)]"
-              : "border-transparent text-[#A0A0A0] hover:text-[#FAFAFA]"
+              : "border-transparent text-muted hover:text-ink"
           }`}
         >
           Dashboard
@@ -161,7 +160,7 @@ export default function ProfileOverviewPage() {
           className={`pb-3 text-sm font-medium transition-colors duration-200 border-b-2 ${
             activeTab === "recommendations"
               ? "border-[var(--profile-accent)] text-[var(--profile-accent)]"
-              : "border-transparent text-[#A0A0A0] hover:text-[#FAFAFA]"
+              : "border-transparent text-muted hover:text-ink"
           }`}
         >
           Recommendations
@@ -214,7 +213,7 @@ export default function ProfileOverviewPage() {
             {/* Languages */}
             {languages.length > 0 && (
               <div>
-                <p className="text-xs text-[#A0A0A0] uppercase tracking-wider mb-2">Languages</p>
+                <p className="text-xs text-muted mb-2">Languages</p>
                 <div className="flex flex-wrap gap-2">
                   {languages.map(lang => (
                     <span key={lang} className="px-3 py-1 rounded-full text-sm bg-[var(--profile-accent)]/10 border border-[var(--profile-accent)]/25 text-[var(--profile-accent)]">
@@ -228,10 +227,10 @@ export default function ProfileOverviewPage() {
             {/* Genres */}
             {genres.length > 0 && (
               <div>
-                <p className="text-xs text-[#A0A0A0] uppercase tracking-wider mb-2">Genres</p>
+                <p className="text-xs text-muted mb-2">Genres</p>
                 <div className="flex flex-wrap gap-2">
                   {genres.map(g => (
-                    <span key={g} className="px-3 py-1 rounded-full text-sm bg-[#0A0A0A] border border-[#2A2A2A] text-[#FAFAFA]">
+                    <span key={g} className="px-3 py-1 rounded-full text-sm bg-ground border border-edge text-ink">
                       {g}
                     </span>
                   ))}
@@ -242,10 +241,10 @@ export default function ProfileOverviewPage() {
             {/* Directors */}
             {directors.length > 0 && (
               <div>
-                <p className="text-xs text-[#A0A0A0] uppercase tracking-wider mb-2">Favourite Directors</p>
+                <p className="text-xs text-muted mb-2">Favourite Directors</p>
                 <div className="flex flex-wrap gap-2">
                   {directors.map(d => (
-                    <span key={d.id} className="px-3 py-1 rounded-full text-sm bg-[#0A0A0A] border border-[#2A2A2A] text-[#FAFAFA]">
+                    <span key={d.id} className="px-3 py-1 rounded-full text-sm bg-ground border border-edge text-ink">
                       {d.name}
                     </span>
                   ))}
@@ -256,10 +255,10 @@ export default function ProfileOverviewPage() {
             {/* Actors */}
             {actors.length > 0 && (
               <div>
-                <p className="text-xs text-[#A0A0A0] uppercase tracking-wider mb-2">Favourite Actors</p>
+                <p className="text-xs text-muted mb-2">Favourite Actors</p>
                 <div className="flex flex-wrap gap-2">
                   {actors.map(a => (
-                    <span key={a.id} className="px-3 py-1 rounded-full text-sm bg-[#0A0A0A] border border-[#2A2A2A] text-[#FAFAFA]">
+                    <span key={a.id} className="px-3 py-1 rounded-full text-sm bg-ground border border-edge text-ink">
                       {a.name}
                     </span>
                   ))}
@@ -270,15 +269,15 @@ export default function ProfileOverviewPage() {
             {/* Recently rated movies */}
             {watched.length > 0 && (
               <div>
-                <p className="text-xs text-[#A0A0A0] uppercase tracking-wider mb-3">Recently Rated</p>
+                <p className="text-xs text-muted mb-3">Recently Rated</p>
                 <div className="flex gap-3 overflow-x-auto pb-2" style={{ scrollbarWidth: 'none' }}>
                   {watched.slice(0, 8).map(wm => (
                     <Link key={wm.movie_id} href={`/movie/${wm.movie_id}`} className="flex-shrink-0 group">
-                      <div className="w-20 aspect-[2/3] rounded-lg overflow-hidden border border-[#2A2A2A]/40 bg-[#0A0A0A] relative group-hover:border-[var(--profile-accent)]/50 transition-all">
+                      <div className="w-20 aspect-[2/3] overflow-hidden border border-edge/40 bg-ground relative group-hover:border-[var(--profile-accent)]/50 transition-all">
                         {wm.poster_path ? (
                           <img src={`https://image.tmdb.org/t/p/w200${wm.poster_path}`} alt={wm.title} className="w-full h-full object-cover" />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center text-[#2A2A2A] text-xl">🎥</div>
+                          <div className="w-full h-full flex items-center justify-center text-edge text-xl">🎥</div>
                         )}
                         <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 to-transparent p-1">
                           <div className="flex items-center justify-center gap-0.5 text-[var(--profile-accent)] text-xs font-medium">
@@ -286,7 +285,7 @@ export default function ProfileOverviewPage() {
                           </div>
                         </div>
                       </div>
-                      <p className="text-[10px] text-[#A0A0A0] text-center mt-1 truncate w-20">{wm.title}</p>
+                      <p className="text-[10px] text-muted text-center mt-1 truncate w-20">{wm.title}</p>
                     </Link>
                   ))}
                 </div>
@@ -296,7 +295,7 @@ export default function ProfileOverviewPage() {
             <div className="pt-2">
               <Link
                 href="/profile/preferences"
-                className="inline-flex items-center gap-2 text-sm text-[var(--profile-accent)] hover:text-[#FAFAFA] transition-colors"
+                className="inline-flex items-center gap-2 text-sm text-[var(--profile-accent)] hover:text-ink transition-colors"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
                 Edit in Taste Builder
@@ -308,13 +307,13 @@ export default function ProfileOverviewPage() {
             <div className="w-14 h-14 rounded-full bg-[color-mix(in_srgb,var(--profile-accent)_15%,transparent)] flex items-center justify-center mx-auto mb-4 text-[var(--profile-accent)]">
               <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
             </div>
-            <h3 className="text-[#FAFAFA] font-medium mb-2">No taste profile yet</h3>
-            <p className="text-[#A0A0A0] text-sm mb-4 max-w-md mx-auto">
+            <h3 className="text-ink font-medium mb-2">No taste profile yet</h3>
+            <p className="text-muted text-sm mb-4 max-w-md mx-auto">
               Head over to the Taste Builder to set up your preferences and get personalised recommendations.
             </p>
             <Link
               href="/profile/preferences"
-              className="inline-flex items-center justify-center px-6 py-3 rounded-lg bg-[var(--profile-accent)] text-[#0A0A0A] font-medium hover:opacity-90 transition-all"
+              className="inline-flex items-center justify-center px-6 py-3 rounded-lg bg-[var(--profile-accent)] text-ground font-medium hover:opacity-90 transition-all"
             >
               Get Started
             </Link>
@@ -331,18 +330,18 @@ export default function ProfileOverviewPage() {
         <div className="space-y-5">
           {/* Progress bar */}
           <div className="flex items-center gap-4">
-            <div className="flex-1 h-3 bg-[#141414] rounded-full overflow-hidden">
+            <div className="flex-1 h-3 bg-surface rounded-full overflow-hidden">
               <div
                 className="h-full rounded-full transition-all duration-700 ease-out"
                 style={{
                   width: `${completionPct}%`,
                   background: completionPct === 100
-                    ? "linear-gradient(90deg, #10B981, #34D399)"
-                    : "linear-gradient(90deg, var(--profile-accent), color-mix(in srgb, var(--profile-accent) 70%, white))"
+                    ? "#8FAE7E"
+                    : "var(--profile-accent)"
                 }}
               />
             </div>
-            <span className={`text-lg font-jetbrains font-semibold ${completionPct === 100 ? "text-emerald-400" : "text-[var(--profile-accent)]"}`}>
+            <span className={`text-lg font-jetbrains font-medium ${completionPct === 100 ? "text-emerald-400" : "text-[var(--profile-accent)]"}`}>
               {completionPct}%
             </span>
           </div>
@@ -354,7 +353,7 @@ export default function ProfileOverviewPage() {
                 <div className={`w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 border transition-all ${
                   step.done
                     ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-400"
-                    : "bg-[#141414] border-[#2A2A2A] text-[#4A4A4A] group-hover:border-[var(--profile-accent)]/50 group-hover:text-[var(--profile-accent)]"
+                    : "bg-surface border-edge text-muted group-hover:border-[var(--profile-accent)]/50 group-hover:text-[var(--profile-accent)]"
                 }`}>
                   {step.done ? (
                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
@@ -363,15 +362,15 @@ export default function ProfileOverviewPage() {
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className={`text-sm ${step.done ? "text-[#A0A0A0] line-through" : "text-[#FAFAFA] group-hover:text-[var(--profile-accent)]"} transition-colors`}>
+                  <p className={`text-sm ${step.done ? "text-muted line-through" : "text-ink group-hover:text-[var(--profile-accent)]"} transition-colors`}>
                     {step.label}
                   </p>
                   {!step.done && (
-                    <p className="text-xs text-[#A0A0A0]/60 mt-0.5">{step.tip}</p>
+                    <p className="text-xs text-muted/60 mt-0.5">{step.tip}</p>
                   )}
                 </div>
                 {!step.done && (
-                  <svg className="w-4 h-4 text-[#2A2A2A] group-hover:text-[var(--profile-accent)] transition-colors flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
+                  <svg className="w-4 h-4 text-edge group-hover:text-[var(--profile-accent)] transition-colors flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
                 )}
               </Link>
             ))}
@@ -391,7 +390,7 @@ export default function ProfileOverviewPage() {
         {picksLoading ? (
           <div className="flex items-center justify-center py-12">
             <div className="w-8 h-8 border-2 border-[var(--profile-accent)] border-t-transparent rounded-full animate-spin"></div>
-            <span className="ml-3 text-[#A0A0A0] text-sm animate-pulse">Generating recommendations...</span>
+            <span className="ml-3 text-muted text-sm animate-pulse">Generating recommendations...</span>
           </div>
         ) : topPicks.length > 0 ? (
           <div className="space-y-4">
@@ -415,13 +414,13 @@ export default function ProfileOverviewPage() {
         ) : (
           <div className="text-center py-8">
             <div className="text-3xl mb-3">🎬</div>
-            <h3 className="text-[#FAFAFA] font-medium mb-2">No recommendations yet</h3>
-            <p className="text-[#A0A0A0] text-sm mb-4 max-w-sm mx-auto">
+            <h3 className="text-ink font-medium mb-2">No recommendations yet</h3>
+            <p className="text-muted text-sm mb-4 max-w-sm mx-auto">
               Complete your Taste Profile to unlock personalised movie recommendations.
             </p>
             <Link
               href="/profile/preferences"
-              className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-[var(--profile-accent)] text-[#0A0A0A] font-medium text-sm hover:opacity-90 transition-all"
+              className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-[var(--profile-accent)] text-ground font-medium text-sm hover:opacity-90 transition-all"
             >
               Build Taste Profile
             </Link>

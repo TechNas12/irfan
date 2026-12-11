@@ -1,39 +1,37 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useId } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { MovieCard } from "@/lib/types";
 
-export default function SearchBar() {
+export default function SearchBar({ label = "Search the catalogue" }: { label?: string }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<MovieCard[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
+  const id = useId();
 
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
+    const away = (e: MouseEvent) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) setIsOpen(false);
     };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("mousedown", away);
+    return () => document.removeEventListener("mousedown", away);
   }, []);
 
   useEffect(() => {
-    const fetchResults = async () => {
+    const run = async () => {
       if (query.trim().length < 2) {
         setResults([]);
         setIsOpen(false);
         return;
       }
-
       setIsLoading(true);
       try {
-        const data = await api.searchMovies(query, 5);
+        const data = await api.searchMovies(query, 6);
         setResults(data.results);
         setIsOpen(true);
       } catch (error) {
@@ -42,72 +40,62 @@ export default function SearchBar() {
         setIsLoading(false);
       }
     };
-
-    const debounceTimer = setTimeout(fetchResults, 300);
-    return () => clearTimeout(debounceTimer);
+    const t = setTimeout(run, 300);
+    return () => clearTimeout(t);
   }, [query]);
 
-  const handleSelect = (movieId: number) => {
+  const go = (movieId: number) => {
     setIsOpen(false);
     setQuery("");
     router.push(`/movie/${movieId}`);
   };
 
   return (
-    <div ref={wrapperRef} className="relative w-full max-w-2xl mx-auto">
-      <div className="relative group">
-        <div className="absolute inset-y-0 left-0 pl-5 flex items-center pointer-events-none">
-          <svg className="h-5 w-5 text-[#A0A0A0]/60 group-focus-within:text-[#D4A017] transition-colors duration-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-        </div>
+    <div ref={wrapperRef} className="relative w-full max-w-[640px]">
+      <label className="label" htmlFor={id}>{label}</label>
+      <div className="relative">
+        <svg className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
         <input
-          type="text"
-          className="block w-full pl-14 pr-5 py-4 bg-[#141414]/60 border border-[#2A2A2A] rounded-2xl text-[#FAFAFA] font-[family-name:var(--font-cormorant)] text-lg tracking-wide placeholder-[#A0A0A0]/40 focus:outline-none focus:border-[#D4A017]/50 focus:shadow-[0_0_30px_rgba(212,160,23,0.15)] backdrop-blur-xl shadow-lg transition-all duration-300"
-          placeholder="Search for movies..."
+          id={id}
+          type="search"
+          autoComplete="off"
+          className="input !h-14 !pl-12 !text-lg"
+          placeholder="A title, like Paris, Texas"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          onFocus={() => {
-            if (results.length > 0) setIsOpen(true);
+          onFocus={() => results.length > 0 && setIsOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setIsOpen(false);
+            if (e.key === "Enter" && results[0]) go(results[0].movie_id);
           }}
         />
-        {isLoading && (
-          <div className="absolute inset-y-0 right-0 pr-5 flex items-center">
-            <div className="animate-spin rounded-full h-5 w-5 border-2 border-[#D4A017] border-t-transparent"></div>
-          </div>
-        )}
+        {isLoading && <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-muted">Searching</span>}
       </div>
 
-      {/* Dropdown Results */}
       {isOpen && results.length > 0 && (
-        <div className="absolute z-50 w-full mt-3 glass-card rounded-xl shadow-[0_12px_50px_rgba(0,0,0,0.7)] overflow-hidden">
-          {results.map((movie, i) => (
-            <div
-              key={movie.movie_id}
-              className={`flex items-center gap-4 p-4 hover:bg-[#D4A017]/5 cursor-pointer transition-all duration-200 ${i !== results.length - 1 ? 'border-b border-[#2A2A2A]/30' : ''}`}
-              onClick={() => handleSelect(movie.movie_id)}
-            >
-              {movie.poster_path ? (
-                <img
-                  src={`https://image.tmdb.org/t/p/w92${movie.poster_path}`}
-                  alt={movie.title}
-                  className="w-12 h-18 object-cover rounded-md shadow-md"
-                />
-              ) : (
-                <div className="w-12 h-18 bg-[#1C1C1C] rounded-md flex items-center justify-center">
-                  <span className="text-xs text-[#A0A0A0]/50">No Img</span>
-                </div>
-              )}
-              <div className="flex-1 min-w-0">
-                <h4 className="font-[family-name:var(--font-playfair)] text-sm font-semibold text-[#FAFAFA] truncate">{movie.title}</h4>
-                <p className="text-xs text-[#A0A0A0] mt-1 font-[family-name:var(--font-cormorant)] tracking-wide">{movie.year} • {movie.genres?.slice(0, 2).join(", ")}</p>
-              </div>
-              <div className="text-xs font-jetbrains font-bold text-[#D4A017] bg-[#D4A017]/10 px-2.5 py-1 rounded border border-[#D4A017]/20">
-                ★ {movie.vote_average > 0 ? movie.vote_average.toFixed(1) : "NR"}
-              </div>
-            </div>
+        <ul className="sheet absolute z-30 w-full mt-2 overflow-hidden" role="listbox" aria-label="Search results">
+          {results.map((movie) => (
+            <li key={movie.movie_id} role="option" aria-selected="false">
+              <button type="button" onClick={() => go(movie.movie_id)} className="w-full flex items-center gap-4 px-4 py-3 text-left hover:bg-raised transition-colors border-b border-edge last:border-b-0">
+                {movie.poster_path ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={`https://image.tmdb.org/t/p/w92${movie.poster_path}`} alt="" className="w-10 h-15 object-cover" />
+                ) : (
+                  <span className="w-10 h-15 rounded bg-raised" />
+                )}
+                <span className="flex-1 min-w-0">
+                  <span className="block font-medium truncate">{movie.title}</span>
+                  <span className="block text-sm text-muted">
+                    {movie.year} · {movie.genres?.slice(0, 2).join(", ")}
+                  </span>
+                </span>
+                <span className="text-sm text-muted tabular-nums">★ {movie.vote_average > 0 ? movie.vote_average.toFixed(1) : "–"}</span>
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   );

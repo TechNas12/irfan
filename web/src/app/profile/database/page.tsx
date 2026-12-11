@@ -26,7 +26,7 @@ export default function DatabaseDetailsPage() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px]">
         <div className="w-12 h-12 border-2 border-[var(--profile-accent)] border-t-transparent rounded-full animate-spin"></div>
-        <p className="mt-4 text-[#A0A0A0] text-sm animate-pulse">Loading database insights...</p>
+        <p className="mt-4 text-muted text-sm animate-pulse">Loading database insights...</p>
       </div>
     );
   }
@@ -45,23 +45,23 @@ export default function DatabaseDetailsPage() {
   return (
     <div className="space-y-8 animate-fade-in">
       {/* Header */}
-      <div className="border-b border-[#2A2A2A]/40 pb-6">
-        <h1 className="text-3xl font-[family-name:var(--font-cormorant)] text-gold-gradient mb-2">
+      <div className="border-b border-edge/40 pb-6">
+        <h1 className="text-3xl font-sans text-gold-gradient mb-2">
           Database & Engine
         </h1>
-        <p className="text-[#A0A0A0]">
+        <p className="text-muted">
           Live statistics and architecture overview of the Irfan recommendation engine.
         </p>
       </div>
 
       {/* Tabs Control */}
-      <div className="flex items-center gap-4 border-b border-[#2A2A2A]/40 pb-px">
+      <div className="flex items-center gap-4 border-b border-edge/40 pb-px">
         <button
           onClick={() => setActiveTab("stats")}
           className={`pb-3 text-sm font-medium transition-colors duration-200 border-b-2 ${
             activeTab === "stats"
               ? "border-[var(--profile-accent)] text-[var(--profile-accent)]"
-              : "border-transparent text-[#A0A0A0] hover:text-[#FAFAFA]"
+              : "border-transparent text-muted hover:text-ink"
           }`}
         >
           Core Statistics
@@ -71,7 +71,7 @@ export default function DatabaseDetailsPage() {
           className={`pb-3 text-sm font-medium transition-colors duration-200 border-b-2 ${
             activeTab === "working"
               ? "border-[var(--profile-accent)] text-[var(--profile-accent)]"
-              : "border-transparent text-[#A0A0A0] hover:text-[#FAFAFA]"
+              : "border-transparent text-muted hover:text-ink"
           }`}
         >
           Working
@@ -96,20 +96,20 @@ export default function DatabaseDetailsPage() {
           <InfoBlock title="Database Meta">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-4 gap-x-8">
               <div>
-                <p className="text-sm text-[#A0A0A0] mb-1">Newest Movie</p>
+                <p className="text-sm text-muted mb-1">Newest Movie</p>
                 <p className="font-jetbrains text-[var(--profile-accent)]">{timeline.newest_movie || "N/A"}</p>
               </div>
               <div>
-                <p className="text-sm text-[#A0A0A0] mb-1">Oldest Movie</p>
+                <p className="text-sm text-muted mb-1">Oldest Movie</p>
                 <p className="font-jetbrains text-[var(--profile-accent)]">{timeline.oldest_movie || "N/A"}</p>
               </div>
               <div>
-                <p className="text-sm text-[#A0A0A0] mb-1">DB File Size</p>
-                <p className="font-jetbrains text-[#FAFAFA]">{timeline.db_size_mb} MB</p>
+                <p className="text-sm text-muted mb-1">DB File Size</p>
+                <p className="font-jetbrains text-ink">{timeline.db_size_mb} MB</p>
               </div>
               <div>
-                <p className="text-sm text-[#A0A0A0] mb-1">Last Modified</p>
-                <p className="font-jetbrains text-[#FAFAFA]">
+                <p className="text-sm text-muted mb-1">Last Modified</p>
+                <p className="font-jetbrains text-ink">
                   {new Date(timeline.db_last_modified).toLocaleString()}
                 </p>
               </div>
@@ -123,14 +123,14 @@ export default function DatabaseDetailsPage() {
                 const width = Math.max((lang.count / topLanguageCount) * 100, 2);
                 return (
                   <div key={lang.language} className="flex items-center gap-4">
-                    <span className="w-8 text-sm font-medium text-[#A0A0A0] uppercase text-right">{lang.language}</span>
-                    <div className="flex-1 h-3 bg-[#141414] rounded-full overflow-hidden">
+                    <span className="w-8 text-sm font-medium text-muted text-right">{lang.language}</span>
+                    <div className="flex-1 h-3 bg-surface rounded-full overflow-hidden">
                       <div 
-                        className="h-full bg-gradient-to-r from-[color-mix(in_srgb,var(--profile-accent)_60%,transparent)] to-[var(--profile-accent)] rounded-full" 
+                        className="h-full bg-[var(--profile-accent)] rounded-full" 
                         style={{ width: `${width}%` }}
                       />
                     </div>
-                    <span className="w-12 text-xs font-jetbrains text-[#FAFAFA] text-right">
+                    <span className="w-12 text-xs font-jetbrains text-ink text-right">
                       {lang.count.toLocaleString()}
                     </span>
                   </div>
@@ -148,10 +148,10 @@ export default function DatabaseDetailsPage() {
           {/* Section 2: How the Engine Works */}
           <div className="space-y-8">
             <div>
-              <h2 className="text-2xl font-[family-name:var(--font-cormorant)] text-gold-gradient mb-2">
+              <h2 className="text-2xl font-sans text-gold-gradient mb-2">
                 How the Engine Works
               </h2>
-              <p className="text-[#A0A0A0] text-sm max-w-2xl">
+              <p className="text-muted text-sm max-w-2xl">
                 Irfan uses a Hybrid Recommendation approach, blending a robust Content-Based model with Collaborative Filtering signals, optimized with Bayesian averaging.
               </p>
             </div>
@@ -163,10 +163,10 @@ export default function DatabaseDetailsPage() {
                 
                 {/* Content Model Box */}
                 <div className="flex flex-col items-center z-10">
-                  <div className="bg-[#141414] border-2 border-[var(--profile-accent)] rounded-xl p-5 w-48 text-center shadow-[0_0_20px_rgba(212,160,23,0.15)]">
-                    <h4 className="font-semibold text-[#FAFAFA] mb-1">Content-Based</h4>
+                  <div className="bg-surface border-2 border-[var(--profile-accent)] rounded-xl p-5 w-48 text-center">
+                    <h4 className="font-medium text-ink mb-1">Content-Based</h4>
                     <p className="text-xs text-[var(--profile-accent)] font-jetbrains mb-3">({model_info.hybrid_blend.content * 100}%)</p>
-                    <div className="text-[10px] text-[#A0A0A0] space-y-1">
+                    <div className="text-[10px] text-muted space-y-1">
                       <p>TF-IDF + {model_info.sentence_model}</p>
                       <p>L2 Normalized Dot Product</p>
                       <p>Shape: {model_info.content_shape.join(' × ')}</p>
@@ -177,10 +177,10 @@ export default function DatabaseDetailsPage() {
 
                 {/* Collaborative Model Box */}
                 <div className="flex flex-col items-center z-10">
-                  <div className="bg-[#141414] border-2 border-[var(--profile-accent)] rounded-xl p-5 w-48 text-center shadow-[0_0_20px_rgba(212,160,23,0.15)]">
-                    <h4 className="font-semibold text-[#FAFAFA] mb-1">Collaborative</h4>
+                  <div className="bg-surface border-2 border-[var(--profile-accent)] rounded-xl p-5 w-48 text-center">
+                    <h4 className="font-medium text-ink mb-1">Collaborative</h4>
                     <p className="text-xs text-[var(--profile-accent)] font-jetbrains mb-3">({model_info.hybrid_blend.collaborative * 100}%)</p>
-                    <div className="text-[10px] text-[#A0A0A0] space-y-1">
+                    <div className="text-[10px] text-muted space-y-1">
                       <p>ALS Matrix Factorization</p>
                       <p>{model_info.als_hyperparameters.factors} dimensions</p>
                       <p>Shape: {model_info.collab_shape.join(' × ')}</p>
@@ -191,8 +191,8 @@ export default function DatabaseDetailsPage() {
 
               {/* Connectors (Desktop) */}
               <div className="hidden md:flex w-full max-w-sm mx-auto relative h-12">
-                <div className="absolute top-0 left-1/4 w-0.5 h-12 bg-gradient-to-b from-[color-mix(in_srgb,var(--profile-accent)_80%,transparent)] to-[var(--profile-accent)]"></div>
-                <div className="absolute top-0 right-1/4 w-0.5 h-12 bg-gradient-to-b from-[color-mix(in_srgb,var(--profile-accent)_80%,transparent)] to-[var(--profile-accent)]"></div>
+                <div className="absolute top-0 left-1/4 w-0.5 h-12 bg-[var(--profile-accent)]"></div>
+                <div className="absolute top-0 right-1/4 w-0.5 h-12 bg-[var(--profile-accent)]"></div>
                 <div className="absolute top-full left-1/4 right-1/4 h-0.5 bg-[var(--profile-accent)]"></div>
                 <div className="absolute top-full left-1/2 -ml-0.5 w-0.5 h-8 bg-[var(--profile-accent)]">
                   <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[6px] border-r-[6px] border-t-[8px] border-l-transparent border-r-transparent border-t-[var(--profile-accent)]"></div>
@@ -204,9 +204,9 @@ export default function DatabaseDetailsPage() {
               </div>
 
               {/* Hybrid Blender */}
-              <div className="bg-[color-mix(in_srgb,var(--profile-accent)_10%,transparent)] border border-[var(--profile-accent)] rounded-xl p-5 w-64 text-center mt-8 md:mt-10 z-10 backdrop-blur-md">
-                <h4 className="font-semibold text-[var(--profile-accent)] mb-1">Hybrid Blender</h4>
-                <p className="text-xs text-[#FAFAFA]">+ Bayesian Preference Boost</p>
+              <div className="bg-[color-mix(in_srgb,var(--profile-accent)_10%,transparent)] border border-[var(--profile-accent)] rounded-xl p-5 w-64 text-center mt-8 md:mt-10 z-10">
+                <h4 className="font-medium text-[var(--profile-accent)] mb-1">Hybrid Blender</h4>
+                <p className="text-xs text-ink">+ Bayesian Preference Boost</p>
               </div>
               </div>
             </InfoBlock>
@@ -221,14 +221,14 @@ export default function DatabaseDetailsPage() {
                     const width = (weight / maxWeight) * 100;
                     return (
                       <div key={feature} className="flex items-center gap-4">
-                        <span className="w-20 text-sm font-medium text-[#A0A0A0] capitalize">{feature}</span>
-                        <div className="flex-1 h-2 bg-[#141414] rounded-full overflow-hidden">
+                        <span className="w-20 text-sm font-medium text-muted capitalize">{feature}</span>
+                        <div className="flex-1 h-2 bg-surface rounded-full overflow-hidden">
                           <div 
                             className="h-full bg-[var(--profile-accent)] rounded-full opacity-80" 
                             style={{ width: `${width}%` }}
                           />
                         </div>
-                        <span className="w-12 text-xs font-jetbrains text-[#FAFAFA] text-right">
+                        <span className="w-12 text-xs font-jetbrains text-ink text-right">
                           {weight.toFixed(1)}x
                         </span>
                       </div>
@@ -239,23 +239,23 @@ export default function DatabaseDetailsPage() {
 
             {/* Formula Block */}
             <InfoBlock title="Scoring Formula">
-              <div className="bg-[#0A0A0A] border border-[#2A2A2A] rounded-xl p-6 font-jetbrains text-sm overflow-x-auto">
+              <div className="bg-ground border border-edge rounded-xl p-6 font-jetbrains text-sm overflow-x-auto">
                 <div className="flex items-center gap-2 min-w-max">
-                  <span className="text-[#FAFAFA]">final_score</span>
+                  <span className="text-ink">final_score</span>
                   <span className="text-[var(--profile-accent)]">=</span>
                   <span className="text-sky-300">(0.6 * collaborative_score)</span>
                   <span className="text-[var(--profile-accent)]">+</span>
                   <span className="text-emerald-300">(0.4 * content_score)</span>
                 </div>
                 <div className="flex items-center gap-2 mt-3 min-w-max">
-                  <span className="text-[#A0A0A0]">if collaborative_score == 0:</span>
+                  <span className="text-muted">if collaborative_score == 0:</span>
                 </div>
                 <div className="flex items-center gap-2 ml-4 min-w-max">
-                  <span className="text-[#FAFAFA]">final_score</span>
+                  <span className="text-ink">final_score</span>
                   <span className="text-[var(--profile-accent)]">=</span>
                   <span className="text-emerald-300">content_score</span>
                   <span className="text-[var(--profile-accent)]">*</span>
-                  <span className="text-purple-300">(1 + 0.1 * bayesian_pref_score)</span>
+                  <span className="text-brand">(1 + 0.1 * bayesian_pref_score)</span>
                 </div>
               </div>
             </InfoBlock>
@@ -269,10 +269,9 @@ export default function DatabaseDetailsPage() {
 
 // Helper Component
 const InfoBlock = ({ children, title }: { children: React.ReactNode; title?: string }) => (
-  <div className="w-full bg-[#111111]/80 backdrop-blur-xl border border-[#2A2A2A]/50 rounded-2xl shadow-2xl overflow-hidden relative">
-    <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-[var(--profile-accent)] to-transparent opacity-50"></div>
+  <div className="w-full bg-surface/80 border border-edge/50 rounded-2xl shadow-2xl overflow-hidden relative">
     <div className="p-6 md:p-8">
-      {title && <h2 className="text-xl font-[family-name:var(--font-cormorant)] text-[#FAFAFA] mb-6">{title}</h2>}
+      {title && <h2 className="text-xl font-sans text-ink mb-6">{title}</h2>}
       {children}
     </div>
   </div>
@@ -280,14 +279,14 @@ const InfoBlock = ({ children, title }: { children: React.ReactNode; title?: str
 
 // Helper Icons
 const StatCard = ({ icon: Icon, value, label }: { icon: any, value: number, label: string }) => (
-  <div className="bg-[#0A0A0A]/50 border border-[#2A2A2A]/40 rounded-xl p-5 flex flex-col">
+  <div className="bg-ground/50 border border-edge/40 rounded-xl p-5 flex flex-col">
     <div className="flex items-center gap-3 mb-3">
       <div className="w-8 h-8 rounded bg-[color-mix(in_srgb,var(--profile-accent)_10%,transparent)] flex items-center justify-center text-[var(--profile-accent)]">
         <Icon />
       </div>
-      <span className="text-sm text-[#A0A0A0] font-medium">{label}</span>
+      <span className="text-sm text-muted font-medium">{label}</span>
     </div>
-    <span className="text-3xl font-jetbrains text-[#FAFAFA]">
+    <span className="text-3xl font-jetbrains text-ink">
       {value.toLocaleString()}
     </span>
   </div>

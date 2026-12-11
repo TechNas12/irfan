@@ -29,7 +29,7 @@ function monthsAgo(months: number): number {
 export const HOMEPAGE_ROWS: CarouselRowConfig[] = [
   {
     id: "trending",
-    title: "Trending Now",
+    title: "New this season",
     icon: "trending",
     filters: {
       languages: ["en", "hi"],
@@ -37,43 +37,37 @@ export const HOMEPAGE_ROWS: CarouselRowConfig[] = [
       year_to: new Date().getFullYear(),
     },
     n: 15,
-    seeAllHref: "/recommend",
   },
   {
     id: "action",
-    title: "Action Packed",
+    title: "Action",
     icon: "fire",
     filters: { genres: ["Action"] },
     n: 15,
-    seeAllHref: "/recommend?genre=Action",
   },
   {
     id: "drama",
-    title: "Dramatic Storytelling",
+    title: "Drama",
     filters: { genres: ["Drama"] },
     n: 15,
-    seeAllHref: "/recommend?genre=Drama",
   },
   {
     id: "comedy",
-    title: "Laugh Out Loud",
+    title: "Comedy",
     filters: { genres: ["Comedy"] },
     n: 15,
-    seeAllHref: "/recommend?genre=Comedy",
   },
   {
     id: "scifi",
-    title: "Sci-Fi & Fantasy",
+    title: "Science fiction",
     icon: "star",
     filters: { genres: ["Science Fiction"] },
     n: 15,
-    seeAllHref: "/recommend?genre=Science%20Fiction",
   },
   {
     id: "thriller",
-    title: "Edge of Your Seat",
+    title: "Thrillers",
     filters: { genres: ["Thriller"] },
     n: 15,
-    seeAllHref: "/recommend?genre=Thriller",
   },
 ];

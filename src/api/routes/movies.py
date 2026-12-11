@@ -146,3 +146,82 @@ def get_db_stats(request: Request):
         }
     finally:
         session.close()
+
+
+# ---------------------------------------------------------------- Taste Builder starter grids
+from datetime import date, timedelta
+from src.api import tmdb_live
+
+POPULAR_WINDOWS = ("week", "month", "all")
+
+
+def _card(m: Movie) -> MovieCard:
+    return MovieCard(
+        movie_id=m.id,
+        title=m.title,
+        year=m.release_date[:4] if m.release_date else "Unknown",
+        vote_average=m.vote_average or 0,
+        overview=m.overview or "",
+        genres=[g.name for g in m.genres] if m.genres else [],
+        poster_path=m.poster_path,
+    )
+
+
+@router.get("/movies/popular")
+def popular_movies(window: str = "week", genre: str = "", languages: str = "", n: int = 12, exclude: str = ""):
+    """Popular catalogue films for the Taste Builder.
+
+    window: week  - TMDB's live popularity ranking (refreshed daily), in the catalogue's languages
+            month - released in the last 30 days, most popular first
+            all   - the best rated, damped so a 10/10 from a handful of votes does not lead
+    Filters: one genre name, comma-separated language codes, comma-separated movie ids to leave out.
+    When TMDB cannot be reached, week and month fall back to the catalogue's stored popularity.
+    """
+    if window not in POPULAR_WINDOWS:
+        raise HTTPException(status_code=400, detail=f"window must be one of {', '.join(POPULAR_WINDOWS)}")
+    n = max(1, min(n, 40))
+    langs = [l.strip() for l in languages.split(",") if l.strip()]
+    excluded = {int(x) for x in exclude.split(",") if x.strip().isdigit()}
+
+    session = SessionLocal()
+    try:
+        base = session.query(Movie).filter(Movie.poster_path.isnot(None), Movie.poster_path != "")
+        if genre:
+            base = base.filter(Movie.genres.any(Genre.name == genre))
+        if langs:
+            base = base.filter(Movie.original_language.in_(langs))
+        if excluded:
+            base = base.filter(~Movie.id.in_(excluded))
+
+        today = date.today()
+        month_start = (today - timedelta(days=30)).isoformat()
+        picked: list = []
+        source = "catalogue"
+
+        if window in ("week", "month"):
+            catalogue_langs = langs or [
+                l for (l,) in session.query(Movie.original_language).distinct().all() if l
+            ]
+            ids = tmdb_live.popular_ids(window, catalogue_langs, pages=5 if genre else 3)
+            if ids:
+                rank = {mid: i for i, mid in enumerate(ids)}
+                rows = base.filter(Movie.id.in_(ids)).all()
+                picked = sorted(rows, key=lambda m: rank[m.id])[:n]
+                source = "tmdb"
+
+        if len(picked) < n:
+            have = [m.id for m in picked]
+            rest = base.filter(~Movie.id.in_(have)) if have else base
+            if window == "month":
+                rest = rest.filter(Movie.release_date >= month_start, Movie.release_date <= today.isoformat())
+                rest = rest.order_by(Movie.popularity.desc())
+            elif window == "all":
+                damped = Movie.vote_average * Movie.popularity / (Movie.popularity + 2.0)
+                rest = rest.order_by(damped.desc())
+            else:
+                rest = rest.order_by(Movie.popularity.desc())
+            picked += rest.limit(n - len(picked)).all()
+
+        return {"results": [_card(m) for m in picked], "window": window, "source": source}
+    finally:
+        session.close()

@@ -3,10 +3,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from src.ml.recommender import HybridRecommender
 from src.api.routes import recommend, movies, auth, preferences, personal
-from src.models import SessionLocal, Movie
+from src.models import SessionLocal, Movie, ensure_columns
 
 @contextlib.asynccontextmanager
 async def lifespan(app: FastAPI):
+    ensure_columns()
     print("Loading HybridRecommender artifacts...")
     app.state.recommender = HybridRecommender()
     yield

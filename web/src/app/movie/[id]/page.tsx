@@ -2,10 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import Link from "next/link";
 import { api } from "@/lib/api";
 import { MovieDetail as MovieDetailType } from "@/lib/types";
 import MovieCard from "@/components/MovieCard";
 import RatingBadge from "@/components/RatingBadge";
+import LoadingSkeleton from "@/components/LoadingSkeleton";
+
+const LANG: Record<string, string> = { en: "English", hi: "Hindi", ko: "Korean", ja: "Japanese", fr: "French", es: "Spanish", it: "Italian", de: "German", zh: "Chinese", ta: "Tamil", te: "Telugu", ml: "Malayalam" };
 
 export default function MovieDetailPage() {
   const params = useParams();
@@ -15,161 +19,132 @@ export default function MovieDetailPage() {
 
   useEffect(() => {
     if (!params.id) return;
-    
     setIsLoading(true);
-    api.getMovie(Number(params.id))
-      .then((data) => setMovie(data))
+    setError("");
+    api
+      .getMovie(Number(params.id))
+      .then(setMovie)
       .catch((err) => setError(err.message))
       .finally(() => setIsLoading(false));
   }, [params.id]);
 
   if (isLoading) {
     return (
-      <div className="max-w-7xl mx-auto px-4 py-20 flex justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-2 border-[#D4A017] border-t-transparent"></div>
+      <div className="app">
+        <div className="wrap grid gap-12 md:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
+          <LoadingSkeleton />
+          <div className="grid gap-4 content-start">
+            <div className="skeleton h-14 w-2/3 rounded" />
+            <div className="skeleton h-4 w-1/3 rounded" />
+            <div className="skeleton h-24 w-full rounded" />
+          </div>
+        </div>
       </div>
     );
   }
 
   if (error || !movie) {
     return (
-      <div className="max-w-7xl mx-auto px-4 py-20 text-center text-red-400">
-        <h2 className="font-[family-name:var(--font-playfair)] text-2xl font-bold mb-4">Failed to load movie</h2>
-        <p className="font-[family-name:var(--font-cormorant)] tracking-wide">{error || "Movie not found"}</p>
+      <div className="app">
+        <div className="wrap app-head">
+          <p className="eyebrow">Film</p>
+          <h1>This film could not be loaded</h1>
+          <p>{error || "There is no film with this number in the catalogue."}</p>
+          <div className="btn-row">
+            <Link className="btn btn--secondary" href="/browse">Browse films</Link>
+          </div>
+        </div>
       </div>
     );
   }
 
-  const imageUrl = movie.poster_path
-    ? `https://image.tmdb.org/t/p/original${movie.poster_path}`
-    : null;
+  const poster = movie.poster_path ? `https://image.tmdb.org/t/p/w780${movie.poster_path}` : null;
+  const wash = movie.poster_path ? `https://image.tmdb.org/t/p/w342${movie.poster_path}` : null;
+  const facts: [string, string][] = [
+    ["Director", movie.director || "Unknown"],
+    ["Year", movie.year],
+    ["Running time", movie.runtime ? `${movie.runtime} min` : "Unknown"],
+    ["Language", LANG[movie.original_language] ?? movie.original_language?.toUpperCase()],
+    ["Genres", movie.genres.join(", ")],
+  ];
 
   return (
-    <div className="pb-24">
-      {/* Hero Backdrop */}
-      <div className="relative w-full h-[50vh] md:h-[70vh] bg-[#0A0A0A]">
-        <div className="absolute inset-0 overflow-hidden">
-          {imageUrl && (
-            <img
-              src={imageUrl}
-              alt={movie.title}
-              className="w-full h-full object-cover opacity-15 blur-sm scale-105"
-            />
-          )}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0A0A0A] via-[#0A0A0A]/80 to-transparent"></div>
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0A0A0A] via-[#0A0A0A]/50 to-transparent"></div>
-        </div>
+    <article className="app film-page">
+      {wash && (
+        // the poster, blurred and dimmed into the ground: the film's own colour behind its page
+        // eslint-disable-next-line @next/next/no-img-element
+        <img className="film-page__wash" src={wash} alt="" aria-hidden="true" />
+      )}
+      <div className="wrap relative">
+        <p className="eyebrow mb-8">
+          <Link className="link" href="/browse">Back to Browse</Link>
+        </p>
 
-        <div className="absolute inset-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-end md:items-center gap-8 pb-12 md:pb-0">
-          {/* Main Poster */}
-          <div className="hidden md:block w-64 md:w-80 shrink-0 z-10 rounded-xl overflow-hidden shadow-[0_0_60px_rgba(0,0,0,0.8)] border border-[#2A2A2A]/50 animate-fade-in-up">
-            {imageUrl ? (
-              <img src={imageUrl} alt={movie.title} className="w-full h-auto object-cover" />
+        <div className="grid gap-10 md:gap-16 md:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] items-start">
+          <div className="film__poster film-page__poster">
+            {poster ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={poster} alt={`Poster of ${movie.title}`} />
             ) : (
-              <div className="w-full aspect-[2/3] bg-[#1C1C1C] flex items-center justify-center text-[#A0A0A0]">
-                No Image
-              </div>
+              <span className="film__none">{movie.title}</span>
             )}
           </div>
 
-          {/* Details */}
-          <div className="z-10 flex-1 w-full pt-20 md:pt-0 animate-fade-in-up" style={{ animationDelay: "100ms" }}>
-            <div className="flex flex-wrap items-center gap-4 mb-5">
+          <div className="grid gap-8">
+            <div className="grid gap-5">
+              <h1 className="film-page__title">{movie.title}</h1>
               <RatingBadge rating={movie.vote_average} />
-              <span className="text-[#FAFAFA]/80 font-jetbrains text-sm">{movie.year}</span>
-              <span className="text-[#D4A017]/30">•</span>
-              <span className="text-[#FAFAFA]/80 font-jetbrains text-sm">{movie.runtime} min</span>
-              <span className="text-[#D4A017]/30">•</span>
-              <span className="text-[#FAFAFA]/80 font-jetbrains text-sm uppercase tracking-wider">{movie.original_language}</span>
             </div>
+            {movie.overview && <p className="film-page__overview">{movie.overview}</p>}
 
-            <h1 className="font-[family-name:var(--font-playfair)] text-4xl md:text-6xl font-bold text-white mb-5 drop-shadow-lg italic">
-              {movie.title}
-            </h1>
-            
-            <div className="flex flex-wrap gap-2 mb-8">
-              {movie.genres.map((g) => (
-                <span key={g} className="px-3 py-1.5 bg-[#D4A017]/10 text-[#D4A017] border border-[#D4A017]/20 rounded-full text-sm font-[family-name:var(--font-cormorant)] font-semibold tracking-wide">
-                  {g}
-                </span>
+            <dl className="film-page__facts">
+              {facts.map(([k, v]) => (
+                <div key={k}>
+                  <dt>{k}</dt>
+                  <dd>{v}</dd>
+                </div>
               ))}
-            </div>
+              {movie.cast.length > 0 && (
+                <div>
+                  <dt>Cast</dt>
+                  <dd>{movie.cast.join(", ")}</dd>
+                </div>
+              )}
+            </dl>
 
-            <p className="text-lg text-[#FAFAFA]/70 leading-relaxed max-w-3xl drop-shadow-md font-[family-name:var(--font-cormorant)] tracking-wide">
-              {movie.overview}
-            </p>
+            {movie.keywords.length > 0 && (
+              <div className="grid gap-3">
+                <h2 className="label">What it is about</h2>
+                <ul className="flex flex-wrap gap-2">
+                  {movie.keywords.slice(0, 14).map((kw) => (
+                    <li key={kw} className="chip !cursor-default">{kw}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         </div>
-      </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-14 grid grid-cols-1 md:grid-cols-3 gap-12">
-        {/* Left Column: Additional Info */}
-        <div className="space-y-8 animate-slide-in-left">
-          <div>
-            <h3 className="font-[family-name:var(--font-playfair)] text-lg font-bold text-[#FAFAFA] mb-5 pb-3 border-b border-[#2A2A2A]/50 flex items-center gap-2">
-              Credits
-              <div className="flex-1 h-[1px] bg-gradient-to-r from-[#D4A017]/20 to-transparent ml-2"></div>
-            </h3>
-            <div className="space-y-5">
-              <div>
-                <span className="block text-xs font-[family-name:var(--font-cormorant)] font-semibold tracking-[0.2em] uppercase text-[#A0A0A0] mb-1.5">Director</span>
-                <span className="text-[#FAFAFA] font-[family-name:var(--font-playfair)] italic">{movie.director}</span>
-              </div>
-              <div>
-                <span className="block text-xs font-[family-name:var(--font-cormorant)] font-semibold tracking-[0.2em] uppercase text-[#A0A0A0] mb-2">Top Cast</span>
-                <div className="flex flex-wrap gap-2">
-                  {movie.cast.map(c => (
-                    <span key={c} className="bg-[#1C1C1C] text-[#FAFAFA]/80 text-sm font-[family-name:var(--font-cormorant)] tracking-wide px-3 py-1.5 rounded-md border border-[#2A2A2A]/50">
-                      {c}
-                    </span>
-                  ))}
+        <div className="mt-24">
+          {movie.similar_movies.length > 0 ? (
+            <section className="shelf" aria-labelledby="similar-h">
+              <div className="shelf__head">
+                <div>
+                  <h2 id="similar-h">More like {movie.title}</h2>
+                  <p>Close in plot, genre and cast, and liked by the same viewers.</p>
                 </div>
               </div>
-            </div>
-          </div>
-
-          {movie.keywords.length > 0 && (
-            <div>
-              <h3 className="font-[family-name:var(--font-playfair)] text-lg font-bold text-[#FAFAFA] mb-5 pb-3 border-b border-[#2A2A2A]/50 flex items-center gap-2">
-                Keywords
-                <div className="flex-1 h-[1px] bg-gradient-to-r from-[#D4A017]/20 to-transparent ml-2"></div>
-              </h3>
-              <div className="flex flex-wrap gap-2">
-                {movie.keywords.map((kw) => (
-                  <span key={kw} className="text-xs text-[#A0A0A0] font-jetbrains bg-[#141414] border border-[#2A2A2A]/50 px-2.5 py-1 rounded">
-                    #{kw}
-                  </span>
+              <div className="films">
+                {movie.similar_movies.slice(0, 12).map((m) => (
+                  <MovieCard key={m.movie_id} movie={m} />
                 ))}
               </div>
-            </div>
-          )}
-        </div>
-
-        {/* Right Column: Similar Movies */}
-        <div className="md:col-span-2 animate-slide-in-right">
-          <h3 className="font-[family-name:var(--font-playfair)] text-2xl font-bold text-[#FAFAFA] mb-8 flex items-center gap-3">
-            {/* SVG Sparkles Icon */}
-            <svg className="w-6 h-6 text-[#D4A017]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 3l1.912 5.813a2 2 0 001.275 1.275L21 12l-5.813 1.912a2 2 0 00-1.275 1.275L12 21l-1.912-5.813a2 2 0 00-1.275-1.275L3 12l5.813-1.912a2 2 0 001.275-1.275L12 3z" />
-            </svg>
-            <span>Similar <span className="font-script text-[#D4A017] text-3xl font-normal">Movies</span></span>
-          </h3>
-          
-          {movie.similar_movies.length > 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-              {movie.similar_movies.map((m, i) => (
-                <div key={m.movie_id} className="animate-fade-in-up" style={{ animationDelay: `${i * 60}ms` }}>
-                  <MovieCard movie={m} />
-                </div>
-              ))}
-            </div>
+            </section>
           ) : (
-            <p className="text-[#A0A0A0] glass-card p-8 rounded-xl text-center font-[family-name:var(--font-cormorant)] tracking-wide italic">
-              No similar movies found.
-            </p>
+            <p className="text-muted">No close matches for this film yet.</p>
           )}
         </div>
       </div>
-    </div>
+    </article>
   );
 }
