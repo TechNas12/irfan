@@ -4,156 +4,326 @@
   <img src="https://img.shields.io/badge/Next.js_16-000000?style=for-the-badge&logo=next.js&logoColor=white" alt="Next.js" />
   <img src="https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite" />
   <img src="https://img.shields.io/badge/scikit--learn-F7931E?style=for-the-badge&logo=scikit-learn&logoColor=white" alt="scikit-learn" />
+  <img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker" />
+  <img src="https://img.shields.io/badge/Azure-0078D4?style=for-the-badge&logo=microsoftazure&logoColor=white" alt="Azure" />
 </p>
 
 <h1 align="center">Irfan</h1>
 
 <p align="center">
-  <strong>A full-stack hybrid movie recommendation engine</strong><br/>
-  Collaborative filtering · Content-based similarity · Personalised user profiles<br/>
-  Powered by MovieLens 32M ratings, TMDB metadata, and sentence-transformer embeddings
+  <strong>Movie recommendations built from your own taste</strong><br/>
+  A full-stack hybrid recommender: collaborative filtering on 32M MovieLens ratings, content similarity on a TMDB catalogue you grow from the app,<br/>
+  a Taste Builder for personal picks, and an admin console to ingest data, train, evaluate and ship model versions.
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/home.png" alt="Irfan home page" width="900" />
 </p>
 
 ---
 
-## Overview
+## Contents
 
-Movie Recommender is an end-to-end recommendation system that combines **collaborative filtering** (ALS on 32M+ ratings) with **content-based similarity** (TF-IDF, sentence embeddings, genre/cast/director signals) to deliver high-quality "similar movie" recommendations.
-
-The system is composed of three layers:
-
-| Layer | Technology | Purpose |
-|---|---|---|
-| **Data Pipeline** | Python, async TMDB client, MovieLens CSV | Fetch, enrich, and store ~10K movies |
-| **REST API** | FastAPI, SQLAlchemy, JWT auth | Serve recommendations, search, user preferences |
-| **Web Frontend** | Next.js 16, React 19, Tailwind CSS 4 | Browse, search, discover, and get personalised picks |
+- [Feature tour](#-feature-tour)
+  - [Home and the method](#home-and-the-method)
+  - [Browse and search](#browse-and-search)
+  - [Movie detail and "more like this"](#movie-detail-and-more-like-this)
+  - [Accounts](#accounts)
+  - [Taste Builder](#taste-builder)
+  - [Your picks](#your-picks)
+  - [Database insights](#database-insights)
+  - [Settings and bot connector](#settings-and-bot-connector)
+  - [Admin console](#-admin-console)
+  - [REST API docs](#rest-api-docs)
+- [Architecture](#-architecture)
+- [How the hybrid recommender works](#-how-the-hybrid-recommender-works)
+- [Model registry and offline evaluation](#-model-registry-and-offline-evaluation)
+- [Getting started](#-getting-started)
+- [Usage](#-usage)
+- [API reference](#-api-reference)
+- [Deployment](#-deployment)
+- [Testing](#-testing)
+- [Configuration](#-configuration)
+- [Database schema](#-database-schema)
+- [Project structure](#-project-structure)
+- [Tech stack](#-tech-stack)
+- [License](#-license)
 
 ---
 
-## ✨ Key Features
+## 🎬 Feature tour
 
-- **Hybrid scoring** — blends collaborative and content signals with configurable weights (default 60/40)
-- **Rich content features** — genres, directors, cast, keywords (TF-IDF), plot embeddings (`all-MiniLM-L6-v2`), language, runtime, and rating
-- **Collaborative filtering** — Alternating Least Squares (ALS) trained on positive ratings (≥ 4.0) from the MovieLens 32M dataset
-- **Personalised recommendations** — logged-in users get tailored picks based on watched history, favourite directors/actors, and genre preferences
-- **Full-stack web app** — responsive Next.js frontend featuring an interactive Taste Profile dashboard, smart movie tagging (e.g., Masterpiece, Golden Age), discover filters, and user authentication
-- **RESTful API** — FastAPI backend with JWT authentication, Swagger docs, health checks, and database stats
-- **Flexible data pipeline** — fetch any slice of TMDB's catalog by genre, language, country, date range, person, or any combination
-- **Incremental ingestion** — only fetches/enriches/rates movies not already in the database
-- **Preference-based fallback** — when no anchor movie is provided, ranks candidates using a Bayesian average of rating and popularity
-- **Structured logging** — all pipeline output is written via `structlog`
+All screenshots were taken from the running app (`http://localhost:3000`), with the local database and the active model version.
+
+### Home and the method
+
+The landing page explains the product in one line, shows a live "Picks for you" preview, and walks through how a film is scored: viewer ratings, plot embeddings and credits, plus your own taste.
+
+<p align="center">
+  <img src="docs/screenshots/home-method.png" alt="How Irfan scores a film" width="900" />
+</p>
+
+### Browse and search
+
+Search the catalogue by title with instant results. You can also narrow the catalogue by genre, language and year range, or scroll through curated rows such as *New this season*.
+
+| Catalogue filters | Instant search |
+|---|---|
+| ![Browse page](docs/screenshots/browse.png) | ![Search results](docs/screenshots/search.png) |
+
+<p align="center">
+  <img src="docs/screenshots/browse-rows.png" alt="Curated rows on the browse page" width="900" />
+</p>
+
+### Movie detail and "more like this"
+
+Every film has a page with its poster, rating, synopsis, director, cast, runtime, language, genres and plot keywords. Below that is a **More like …** row from the hybrid recommender. Similar films are close in plot, genre and cast, and are liked by the same viewers. Cards carry quality tags such as *Masterpiece* and *Acclaimed*.
+
+| Detail | Similar films |
+|---|---|
+| ![Movie detail](docs/screenshots/movie-detail.png) | ![More like Inception](docs/screenshots/movie-similar.png) |
+
+### Accounts
+
+Sign up and sign in use email and password (bcrypt hashing, JWT sessions).
+
+<p align="center">
+  <img src="docs/screenshots/auth.png" alt="Sign in" width="900" />
+</p>
+
+### Taste Builder
+
+Build a profile in a few minutes:
+
+- **Film rater**: search for films or rate popular ones (this week, this month, all time). Rate at least 5 to save. Low ratings push your profile away from a film.
+- **Genre picker** and **language picker**, with catalogue counts per language.
+- **People picker**: search for directors and actors, or pick from popular people with photos.
+
+| Languages, genres and films | Popular films to rate |
+|---|---|
+| ![Taste Builder](docs/screenshots/preferences.png) | ![Taste Builder, continued](docs/screenshots/preferences-more.png) |
+
+### Your picks
+
+**Your picks** ranks the whole catalogue for the signed-in user. Their rated films, favourite directors and actors, genres and languages feed `recommend_for_user`. A filter bar narrows the results by title or keyword, genre, keyword tag, language and year.
+
+<p align="center">
+  <img src="docs/screenshots/discover.png" alt="Discover" width="900" />
+</p>
+
+### Database insights
+
+A live view of what the recommender knows: films, genres, keywords, people, countries and collections, database metadata, and the language mix. A **Working** tab explains how the engine works.
+
+| Core statistics | Language distribution |
+|---|---|
+| ![Database insights](docs/screenshots/database.png) | ![Database insights, continued](docs/screenshots/database-more.png) |
+
+### Settings and bot connector
+
+Choose an avatar style and accent colour for your profile. The bot connector (Telegram and Discord daily picks) is a preview of an upcoming feature.
+
+| Settings | Bot connector (coming soon) |
+|---|---|
+| ![Settings](docs/screenshots/settings.png) | ![Bot connector](docs/screenshots/bot-connector.png) |
+
+---
+
+## 🛠️ Admin console
+
+Admins (see [`make_admin.py`](make_admin.py) or `ADMIN_BOOTSTRAP_EMAIL`) get an `/admin` area for running the whole system without a terminal.
+
+### Overview
+
+Catalogue and rating counts, the live model (version, matrix sizes, blend), data coverage, and environment checks for the TMDB token, training dependencies, MovieLens ratings and the job runner.
+
+<p align="center">
+  <img src="docs/screenshots/admin.png" alt="Admin overview" width="900" />
+</p>
+
+### Access
+
+List users, and grant or revoke admin rights.
+
+<p align="center">
+  <img src="docs/screenshots/admin-access.png" alt="Admin access" width="900" />
+</p>
+
+### Ingestion
+
+Pull new films from TMDB with *recipes*. Mix industries (Hollywood, Bollywood, Tollywood, Korean and more), languages, countries, people, studios and genres. Expand people and keywords, preview the matches, and save presets. Then run the ingest, or backfill posters and vote counts, as a tracked background job.
+
+<p align="center">
+  <img src="docs/screenshots/admin-ingestion.png" alt="Admin ingestion" width="900" />
+</p>
+
+### Models: registry and evaluation
+
+Train a new version with your own content weights, ALS settings and hybrid blend. Compare any two versions metric by metric, and evaluate any version offline.
+
+| Train and compare | Versions with offline metrics |
+|---|---|
+| ![Admin models](docs/screenshots/admin-models.png) | ![Admin models, continued](docs/screenshots/admin-models-more.png) |
+
+### Embedding map
+
+A 2-D projection of the content and collaborative embedding spaces. Click a film to see its nearest neighbours.
+
+<p align="center">
+  <img src="docs/screenshots/admin-embeddings.png" alt="Embedding map" width="900" />
+</p>
+
+### Knowledge graph
+
+An interactive force-directed graph with views for the schema, actors, directors, crew, studios, genres, languages, countries, keywords and collections. Filter by language, genre and year, search for any node, and click a node to see its films and connections.
+
+<p align="center">
+  <img src="docs/screenshots/admin-graph.png" alt="Knowledge graph" width="900" />
+</p>
+
+### Production
+
+The version serving now, promote and rollback, model import and export (zip), database snapshots with restore, health checks, and job history.
+
+<p align="center">
+  <img src="docs/screenshots/admin-production.png" alt="Production" width="900" />
+</p>
+
+### REST API docs
+
+FastAPI serves interactive Swagger docs at `http://localhost:8000/docs`.
+
+<p align="center">
+  <img src="docs/screenshots/api-docs.png" alt="Swagger docs" width="900" />
+</p>
+
+### Mobile
+
+The whole site is responsive.
+
+<p align="center">
+  <img src="docs/screenshots/home-mobile.png" alt="Mobile home page" width="300" />
+</p>
 
 ---
 
 ## 🏗️ Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                           Next.js Frontend                             │
-│  ┌──────────┐  ┌──────────────┐  ┌─────────┐  ┌────────────────────┐  │
-│  │  Search   │  │  Discover    │  │  Movie  │  │  User Profile &    │  │
-│  │  Bar      │  │  Filters     │  │  Detail │  │  Preferences       │  │
-│  └──────────┘  └──────────────┘  └─────────┘  └────────────────────┘  │
-└───────────────────────────┬─────────────────────────────────────────────┘
-                            │ HTTP / JSON
-┌───────────────────────────▼─────────────────────────────────────────────┐
-│                          FastAPI Backend                                │
-│  ┌──────────┐  ┌──────────────┐  ┌──────────┐  ┌──────────────────┐   │
-│  │  /search  │  │  /recommend  │  │  /auth   │  │  /preferences    │   │
-│  │  /movie   │  │  /personal   │  │  /login  │  │  /people/search  │   │
-│  │  /genres  │  │  /db/stats   │  │  /me     │  │  /languages      │   │
-│  └──────────┘  └──────────────┘  └──────────┘  └──────────────────┘   │
-│                          │                                             │
-│              ┌───────────▼──────────────┐                              │
-│              │   HybridRecommender      │                              │
-│              │  ┌────────┐ ┌─────────┐  │                              │
-│              │  │Content │ │ Collab  │  │                              │
-│              │  │ Model  │ │ Model   │  │                              │
-│              │  └────────┘ └─────────┘  │                              │
-│              └──────────────────────────┘                              │
-└───────────────────────────┬─────────────────────────────────────────────┘
-                            │ SQLAlchemy ORM
-┌───────────────────────────▼─────────────────────────────────────────────┐
-│                        SQLite Database                                  │
-│  movies · genres · people · keywords · ratings · users · preferences    │
-└─────────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                        Next.js 16 frontend (web/)                             │
+│  Home · Browse · Movie detail · Auth · Profile (picks, Taste Builder,         │
+│  Discover, Database, Settings) · Admin (overview, access, ingestion, models,  │
+│  embeddings, graph, production)                                               │
+└──────────────────────────────────┬───────────────────────────────────────────┘
+                                   │ HTTP / JSON (JWT)
+┌──────────────────────────────────▼───────────────────────────────────────────┐
+│                          FastAPI backend (src/api)                            │
+│  /auth  /movie  /search  /genres  /movies/popular  /db/stats                  │
+│  /recommend  /recommend/personal  /preferences/*                              │
+│  /admin/*  (users, jobs, system, snapshots, data, graph, embeddings,          │
+│             ingest, models)                                                   │
+│                                                                               │
+│   ┌──────────────────────┐   ┌──────────────────┐   ┌──────────────────────┐  │
+│   │  HybridRecommender   │   │  Model registry  │   │  Background jobs     │  │
+│   │  content + ALS +     │◀──│  versions/ +     │   │  ingest · train ·    │  │
+│   │  taste boosts        │   │  active.json     │   │  evaluate · backfill │  │
+│   └──────────────────────┘   └──────────────────┘   └──────────────────────┘  │
+└──────────────────────────────────┬───────────────────────────────────────────┘
+                                   │ SQLAlchemy ORM
+┌──────────────────────────────────▼───────────────────────────────────────────┐
+│  SQLite: movies · genres · people · keywords · collections · ratings ·        │
+│          users · preferences · watched · favourite people · admin tables      │
+└──────────────────────────────────────────────────────────────────────────────┘
+        ▲                                            ▲
+        │ TMDB API (async httpx)                     │ MovieLens 32M CSV
+        └──────────── data pipeline (src/pipeline) ──┘
 ```
 
 ---
 
-## 📁 Project Structure
+## 🧠 How the hybrid recommender works
 
 ```
-movie-recommender/
-│
-├── config/
-│   └── settings.py                # All constants: DB path, TMDB maps, date helpers
-│
-├── src/
-│   ├── api/                       # FastAPI application
-│   │   ├── routes/
-│   │   │   ├── auth.py            # POST /auth/register, /auth/login, GET /auth/me
-│   │   │   ├── movies.py          # GET /movie/{id}, /search, /genres, /db/stats
-│   │   │   ├── recommend.py       # POST /recommend (anchor-based)
-│   │   │   ├── preferences.py     # GET|PUT /preferences, /people/search, /languages
-│   │   │   └── personal.py        # POST /recommend/personal (user-tailored)
-│   │   ├── auth.py                # JWT authentication & password hashing
-│   │   ├── enricher.py            # DB → API response enrichment
-│   │   ├── main.py                # FastAPI entry point + lifespan
-│   │   └── schemas.py             # Pydantic request/response models
-│   │
-│   ├── models/                    # SQLAlchemy ORM layer
-│   │   ├── base.py                # Declarative base + engine setup
-│   │   ├── movie.py               # Movie, Genre, Person, Keyword, Rating, etc.
-│   │   └── user.py                # User, UserPreference, UserWatchedMovie
-│   │
-│   ├── pipeline/                  # Data ingestion from TMDB + MovieLens
-│   │   ├── client.py              # Async TMDB API client (httpx + retry logic)
-│   │   ├── fetcher.py             # Discover endpoint → new movie IDs
-│   │   ├── enricher.py            # Detail + credits + keywords enrichment
-│   │   ├── storage.py             # ORM-based persistence
-│   │   └── ratings_ingestor.py    # MovieLens CSV → ratings table (incremental)
-│   │
-│   ├── ml/                        # Machine learning models
-│   │   ├── feature_extractor.py   # DB → flat DataFrame
-│   │   ├── feature_builder.py     # DataFrame → weighted sparse feature matrix
-│   │   ├── collab_model.py        # ALS training on user-item interactions
-│   │   ├── content_model.py       # L2-normalized content matrix
-│   │   └── recommender.py         # HybridRecommender — blends all signals
-│   │
-│   ├── bot/                       # Chatbot / agent integration (experimental)
-│   │
-│   └── utils/
-│       └── logger.py              # structlog configuration
-│
-├── web/                           # Next.js 16 frontend
-│   └── src/
-│       ├── app/                   # App router pages (home, movie detail, auth, profile)
-│       ├── components/            # React components (SearchBar, MovieCard, Navbar, etc.)
-│       └── lib/                   # API client, types, auth context
-│
-├── prompts/
-│   └── TMDB_FETCH_PARAMS_PROMPT.md    # LLM prompt for generating pipeline configs
-│
-├── data/                          # Runtime data (gitignored)
-│   ├── movies.db                  # SQLite database
-│   └── ml_artifacts/              # Trained model pickles
-│
-├── ml-32m/                        # MovieLens 32M dataset (gitignored)
-├── logs/                          # Pipeline logs (gitignored)
-├── test/                          # API endpoint tests
-│
-├── run_pipeline.py                # Step 1 — Fetch, enrich, store, sync ratings
-├── run_train.py                   # Step 2 — Extract features, train models
-├── run_recommender.py             # Step 3 — Query the hybrid recommender (CLI)
-├── run_full.py                    # Steps 1+2 combined
-├── pyproject.toml                 # Python project configuration
-└── .env                           # Environment variables (not committed)
+                    ┌──────────────────┐
+                    │ Anchor movie or  │
+                    │ user taste       │
+                    └────────┬─────────┘
+              ┌──────────────┴──────────────┐
+              ▼                             ▼
+   ┌─────────────────────┐      ┌────────────────────────┐
+   │  Content similarity │      │  Collab similarity     │
+   │  (sparse dot prod)  │      │  (ALS cosine)          │
+   │  weight: 0.6        │      │  weight: 0.4           │
+   └──────────┬──────────┘      └───────────┬────────────┘
+              └──────────────┬──────────────┘
+                             ▼
+                    ┌──────────────────┐
+                    │  Blended score   │──→ + filters (genre, language, year)
+                    └────────┬─────────┘    + favourite people / genre boosts
+                             ▼              + Bayesian quality nudge
+                    ┌──────────────────┐
+                    │   Top-N results  │
+                    └──────────────────┘
 ```
+
+| Signal | What it captures | Source |
+|---|---|---|
+| **Collaborative** | "Users who liked X also liked Y" | ALS (`implicit`) on positive MovieLens 32M ratings (≥ 4.0) |
+| **Content** | Genre, director, cast, keywords, plot meaning, language, numbers | Weighted sparse matrix: TF-IDF + `all-MiniLM-L6-v2` sentence embeddings |
+| **Taste** | Favourite people (+0.15 each), preferred genres (+0.10 each), rated films | The user's preferences |
+| **Quality** | Bayesian average of TMDB rating and vote count | Used alone when there is no anchor, as a nudge otherwise |
+
+The collaborative share was set to **0.4** with the evaluation grid below. That keeps franchise recall at content-only level and multiplies item-to-item hit rate by more than four. At 0.6 and above, catalogue coverage collapses onto the few films MovieLens covers.
 
 ---
 
-## 🚀 Getting Started
+## 📊 Model registry and offline evaluation
+
+### Registry (`src/ml/registry.py`)
+
+```
+ARTIFACTS_ROOT/
+    versions/<version_id>/*.pkl + meta.json
+    active.json        {"version": "<version_id>", "activated_at": ...}
+```
+
+Every training run produces a new version. Versions can be promoted, rolled back, renamed, deleted, exported and imported, from the admin console or the `/admin/models` API. On first start, the artifacts in `data/ml_artifacts` are imported as `v0-baseline`.
+
+### Evaluation (`run_evaluate.py`, `src/ml/evaluation/`)
+
+```bash
+python run_evaluate.py                                  # all protocols, 2000 test users
+python run_evaluate.py --max-users 500 --label baseline
+python run_evaluate.py --compare data/eval_reports/<old>.json
+python run_evaluate.py --protocols collection,filters
+```
+
+The ALS model is retrained in memory on the train split only, so held-out ratings never leak into the scores. Reports (JSON and Markdown) go to `data/eval_reports/`.
+
+| Protocol | Question it answers |
+|---|---|
+| `personalised` | Leave-one-out: does `recommend_for_user` rank the held-out film? |
+| `item_to_item` | From one liked film, do we find another liked film? |
+| `collab_weight_grid` | Which content/collab blend works best? |
+| `collection` | From one film in a TMDB collection, do we find the rest of the franchise? |
+| `filters` | Do results respect genre, language and year constraints? |
+
+**Metrics:** hit rate, precision, recall and NDCG at k, MRR, catalogue coverage, intra-list diversity, novelty, popularity bias, constraint satisfaction, empty rate, and p50 latency. Random and popularity baselines are included.
+
+Sample from the latest report (500 test users, k = 10):
+
+| Protocol | Variant | HR@10 | NDCG@10 |
+|---|---|---|---|
+| Personalised | popularity baseline | 0.018 | 0.006 |
+| Personalised | `recommend_for_user` | **0.486** | **0.299** |
+| Item-to-item | content only | 0.072 | 0.048 |
+| Item-to-item | hybrid | **0.320** | **0.197** |
+| Collection | hybrid | **0.817** | **0.711** |
+
+---
+
+## 🚀 Getting started
 
 ### Prerequisites
 
@@ -161,216 +331,194 @@ movie-recommender/
 |---|---|---|
 | Python | ≥ 3.12 | |
 | Node.js | ≥ 18 | For the Next.js frontend |
-| [uv](https://docs.astral.sh/uv/) | latest | Recommended Python package manager |
+| [uv](https://docs.astral.sh/uv/) | latest | Python package manager |
 | TMDB API token | — | [Get one here](https://www.themoviedb.org/settings/api) |
 | MovieLens 32M | — | [Download](https://grouplens.org/datasets/movielens/32m/) |
 
-### 1. Clone & install
+### 1. Clone and install
 
 ```bash
 git clone https://github.com/TechNas12/movie_recommender.git
 cd movie_recommender
 
-# Python dependencies
-uv sync
-
-# Frontend dependencies
-cd web
-npm install
-cd ..
+uv sync                       # Python dependencies
+cd web && npm install && cd ..  # frontend dependencies
 ```
 
-### 2. Configure environment
+### 2. Configure the environment
 
-Create a `.env` file in the project root:
-
-```env
-TMDB_BEARER_TOKEN=your_tmdb_bearer_token_here
+```bash
+cp .env.example .env
 ```
+
+| Variable | Purpose |
+|---|---|
+| `TMDB_BEARER_TOKEN` | TMDB API read token (required for the pipeline and ingestion) |
+| `SECRET_KEY` | JWT signing key. Set it to a long random string outside local development. |
+| `ADMIN_BOOTSTRAP_EMAIL` | Optional. The user with this email becomes an admin. |
+| `DATABASE_PATH`, `ARTIFACTS_ROOT`, `BACKUP_DIR` | Optional storage locations (defaults are under `data/`) |
+| `CORS_ORIGINS` | Optional. Comma-separated allowed origins (default `*`). |
+| `NEXT_PUBLIC_API_URL` | Frontend only. API base URL (default `http://localhost:8000`). |
 
 ### 3. Download MovieLens 32M
 
-Download and extract the [MovieLens 32M dataset](https://grouplens.org/datasets/movielens/32m/) into the `ml-32m/` directory:
+Extract the [MovieLens 32M dataset](https://grouplens.org/datasets/movielens/32m/) into `ml-32m/` (`links.csv`, `movies.csv`, `ratings.csv`, `tags.csv`).
 
+### 4. Build the data and models
+
+```bash
+python run_full.py           # fetch + enrich + store + sync ratings, then train
+# or step by step
+python run_pipeline.py       # Step 1: data pipeline
+python run_train.py          # Step 2: features + models
 ```
-ml-32m/
-├── links.csv
-├── movies.csv
-├── ratings.csv
-└── tags.csv
+
+### 5. Run the app
+
+```bash
+uv run uvicorn src.api.main:app --reload --port 8000   # API + Swagger at /docs
+npm --prefix web run dev                               # web app at http://localhost:3000
+```
+
+### 6. Make yourself an admin
+
+Register in the app, then:
+
+```bash
+uv run python make_admin.py you@example.com
 ```
 
 ---
 
 ## 🔧 Usage
 
-### Data Pipeline + Model Training
+### Configuring the data pipeline
 
-```bash
-# Option A — Run everything (ingest + train)
-python run_full.py
-
-# Option B — Run each stage independently
-python run_pipeline.py    # Step 1: Fetch, enrich, store, sync ratings
-python run_train.py       # Step 2: Extract features, train models
-```
-
-#### Configuring the Data Pipeline
-
-Edit the `FETCH_PARAMS` block at the top of `run_pipeline.py` to choose what movies to fetch:
+Edit `FETCH_PARAMS` at the top of `run_pipeline.py`, or use **Admin → Ingestion** in the app:
 
 ```python
-# Example: Top rated Korean thrillers
+# Example: top-rated Korean thrillers
 FETCH_PARAMS = {
-    "with_original_language":  "ko",
-    "with_genres":             53,
-    "vote_average.gte":        7.5,
-    "vote_count.gte":          200,
-    "sort_by":                 "vote_average.desc",
+    "with_original_language": "ko",
+    "with_genres":            53,
+    "vote_average.gte":       7.5,
+    "vote_count.gte":         200,
+    "sort_by":                "vote_average.desc",
 }
 FETCH_COUNT = 200
 ```
 
-> **Tip:** Use the LLM prompt in `prompts/TMDB_FETCH_PARAMS_PROMPT.md` to generate fetch configs from natural language queries.
+> **Tip:** `prompts/TMDB_FETCH_PARAMS_PROMPT.md` turns natural-language requests into fetch configs.
 
-### Starting the API Server
+Helper scripts: `backfill_posters.py`, `backfill_vote_counts.py`, `stats.py`, `run_recommender.py` (CLI queries).
 
-```bash
-uvicorn src.api.main:app --reload
-```
-
-The API will be available at `http://localhost:8000` with interactive docs at [`/docs`](http://localhost:8000/docs).
-
-### Starting the Web Frontend
-
-```bash
-cd web
-npm run dev
-```
-
-The frontend will be available at `http://localhost:3000`.
-
-### CLI Recommendations
-
-```bash
-python run_recommender.py
-```
-
-### Programmatic Usage
+### Programmatic use
 
 ```python
 from src.ml.recommender import HybridRecommender
 
 rec = HybridRecommender()
-
-# Similar to a specific movie
-results = rec.recommend(anchor_movie_id=155, n=10)  # The Dark Knight
-
-# Filter by language and year
-results = rec.recommend(
-    filters={"language": "ko", "year_from": 2000},
-    n=10
-)
-
-# Anchor + genre filter
-results = rec.recommend(
-    anchor_movie_id=157336,  # Interstellar
-    filters={"genres": ["Science Fiction"]},
-    n=10
-)
+rec.recommend(anchor_movie_id=27205, n=10)                          # like Inception
+rec.recommend(filters={"language": "ko", "year_from": 2000}, n=10)  # filters only
+rec.recommend(anchor_movie_id=157336,                               # Interstellar + genre
+              filters={"genres": ["Science Fiction"]}, n=10)
 ```
 
-Each result is a dict:
-```python
-{"movie_id": int, "score": float, "source": "hybrid" | "collaborative" | "content" | "preference"}
-```
+Each result is `{"movie_id": int, "score": float, "source": "hybrid" | "collaborative" | "content" | "preference"}`.
 
 ---
 
-## 🌐 API Reference
+## 🌐 API reference
 
-### Authentication
+Interactive docs: `http://localhost:8000/docs`.
 
-| Method | Endpoint | Description |
-|---|---|---|
-| `POST` | `/auth/register` | Create a new user account |
-| `POST` | `/auth/login` | Login and receive a JWT token |
-| `GET` | `/auth/me` | Get current user profile |
-| `PATCH` | `/auth/me` | Update avatar style / accent color |
-
-### Movies & Search
+### Auth
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/movie/{movie_id}` | Full movie detail + similar movies |
-| `GET` | `/search?query=...&n=10` | Search movies by title |
-| `GET` | `/genres` | List all available genres |
-| `GET` | `/db/stats` | Database statistics & model info |
+| `POST` | `/auth/register` | Create an account |
+| `POST` | `/auth/login` | Log in and receive a JWT |
+| `GET` | `/auth/me` | Current user |
+| `PATCH` | `/auth/me` | Update avatar style and accent colour |
+
+### Movies and search
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/movie/{movie_id}` | Full detail and similar films |
+| `GET` | `/search?query=…&n=10` | Title search |
+| `GET` | `/genres` | All genres |
+| `GET` | `/movies/popular` | Popular films (Taste Builder) |
+| `GET` | `/db/stats` | Database and model statistics |
 
 ### Recommendations
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `POST` | `/recommend` | Get recommendations by anchor movie and/or filters |
-| `POST` | `/recommend/personal` | Get personalised recommendations (auth required) |
+| `POST` | `/recommend` | By anchor movie and/or filters |
+| `POST` | `/recommend/personal` | Personalised picks (auth) |
 
-### User Preferences
+### Preferences (auth)
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/preferences` | Get current user preferences (auth required) |
-| `PUT` | `/preferences` | Update languages, genres, watched movies, favourites |
-| `GET` | `/preferences/people/search` | Search directors/actors by name |
-| `GET` | `/preferences/languages` | List all available languages |
+| `GET` / `PUT` | `/preferences` | Languages, genres, rated films, favourite people |
+| `GET` | `/preferences/people/search` | Search directors and actors |
+| `GET` | `/preferences/people/popular` | Popular people with photos |
+| `GET` | `/preferences/languages` | Available languages |
+| `GET` | `/preferences/languages/stats` | Film counts per language |
+
+### Admin (admin only)
+
+| Area | Endpoints |
+|---|---|
+| Users | `GET /admin/users`, `PATCH /admin/users/{id}` |
+| Jobs | `GET /admin/jobs`, `GET /admin/jobs/{id}`, `POST /admin/jobs/{id}/cancel` |
+| System and data | `GET /admin/system`, `GET /admin/data/{table}` |
+| Snapshots | `GET/POST /admin/db/snapshots`, `DELETE /admin/db/snapshots/{name}`, `POST …/{name}/restore` |
+| Graph | `GET /admin/graph/views`, `/schema`, `/network`, `/ego`, `/search` |
+| Embeddings | `GET /admin/embeddings/options`, `/spaces`, `/projection`, `/neighbours` |
+| Ingestion | `GET /admin/ingest/options`, `POST /expand`, `POST /preview`, `GET /lookup/{kind}`, `POST /run`, `POST /backfill`, `GET/PUT /presets`, `DELETE /presets/{id}` |
+| Models | `GET /admin/models`, `POST /train`, `POST /evaluate`, `GET /eval-reports[/{name}]`, `GET/PATCH/DELETE /{version}`, `POST /{version}/promote`, `POST /rollback`, `GET /{version}/export`, `POST /import` |
 
 ---
 
-## 🧠 How the Hybrid Recommender Works
+## ☁️ Deployment
+
+A production stack for one VM ships with the repo:
 
 ```
-                    ┌──────────────────┐
-                    │   Anchor Movie   │
-                    └────────┬─────────┘
-                             │
-              ┌──────────────┴──────────────┐
-              ▼                             ▼
-   ┌─────────────────────┐      ┌────────────────────────┐
-   │  Content Similarity │      │  Collab Similarity     │
-   │  (sparse dot prod)  │      │  (ALS cosine)          │
-   │  weight: 0.4        │      │  weight: 0.6           │
-   └──────────┬──────────┘      └───────────┬────────────┘
-              │                             │
-              └──────────────┬──────────────┘
-                             ▼
-                    ┌──────────────────┐
-                    │  Blended Score   │──→ + optional genre filter
-                    └────────┬─────────┘    + optional preference boost
-                             │
-                             ▼
-                    ┌──────────────────┐
-                    │   Top-N Results  │
-                    └──────────────────┘
+caddy :80/:443 (automatic HTTPS) ─┬─ /api/* → api:8000 (FastAPI + models)
+                                  └─ /*     → web:3000 (Next.js)
+volume appdata: movies.db, model registry, backups
 ```
 
-| Signal | What it captures | Source |
-|---|---|---|
-| **Collaborative** | "Users who liked X also liked Y" | ALS on MovieLens 32M (50-dim embeddings) |
-| **Content** | Genre, director, cast, keywords, plot semantics, language | Weighted sparse matrix + sentence-transformers |
-| **Preference** | Bayesian-averaged quality score when no anchor is given | TMDB vote average + popularity |
+```bash
+cp deploy/.env.prod.example .env   # set DOMAIN, SECRET_KEY, TMDB_BEARER_TOKEN, ...
+docker compose up -d --build
+```
+
+See **[DEPLOY_AZURE.md](DEPLOY_AZURE.md)** for a step-by-step Azure guide: a free-tier VM with `deploy/vm-setup.sh`, or App Service.
+
+---
+
+## 🧪 Testing
+
+```bash
+uv run pytest
+```
+
+| Suite | Covers |
+|---|---|
+| `test/test_endpoints.py` | Public API endpoints |
+| `test/test_admin.py` | Admin access, registry import/export/promote/rollback, jobs, ingestion presets, graph, embeddings, snapshots, MovieLens ingest |
+| `test/test_eval_metrics.py` | Ranking and diversity metrics |
 
 ---
 
 ## ⚙️ Configuration
 
-### Pipeline Settings — `config/settings.py`
-
-| Constant | Default | Description |
-|---|---|---|
-| `ENRICH_BATCH_SIZE` | 50 | Movies enriched per async batch |
-| `ENRICH_CONCURRENCY` | 5 | Concurrent TMDB API requests |
-| `FETCH_PAGE_SIZE` | 20 | Results per TMDB discover page |
-
-### Feature Weights — `src/ml/feature_builder.py`
+### Feature weights: `src/ml/feature_builder.py`
 
 | Feature | Weight |
 |---|---|
@@ -382,76 +530,98 @@ Each result is a dict:
 | Keywords (TF-IDF) | 1.5 |
 | Numerical | 1.0 |
 
-### Hybrid Blend — `src/ml/recommender.py`
+### Blend and boosts: `src/ml/recommender.py`
 
-| Model | Weight |
-|---|---|
-| Collaborative | 0.6 |
-| Content | 0.4 |
-
----
-
-## 🗃️ Database Schema
-
-SQLite database at `data/movies.db`, managed via SQLAlchemy ORM.
-
-### Core Tables
-
-| Table | Rows (approx) | Description |
+| Constant | Value | Meaning |
 |---|---|---|
-| `movies` | ~9,900 | Title, release date, rating, popularity, runtime, language, overview, tagline |
-| `genres` | 19 | Action, Drama, Comedy, etc. |
-| `people` | ~26,800 | Combined actors + directors |
-| `keywords` | ~17,700 | Plot descriptors (e.g. "time travel", "nihilism") |
-| `collections` | ~1,400 | Franchise groupings (e.g. "The Dark Knight Collection") |
-| `countries` | 118 | Production countries |
-| `ratings` | millions | MovieLens user ratings (userId, movieId, rating) |
-| `users` | — | Registered user accounts (username, email, hashed password) |
-| `user_preferences` | — | Language, genre, and content preferences per user |
-| `user_watched_movies` | — | User watch history with ratings |
-| `user_favourite_people` | — | Favourite directors and actors per user |
+| `COLLAB_WEIGHT` | 0.4 | Collaborative share (content gets 0.6) |
+| `PREF_WEIGHT` | 0.05 | Quality nudge when filters are set |
+| `PEOPLE_BOOST` | 0.15 | Per favourite actor or director in the film |
+| `GENRE_BOOST` | 0.10 | Per preferred genre |
+| `NEUTRAL_RATING` | 5.5 | Ratings below this push the profile away |
 
-### Association Tables
+### Pipeline: `config/settings.py`
 
-`movie_genres`, `movie_cast`, `movie_directors`, `movie_keywords`, `movie_countries` — all many-to-many links with composite primary keys.
+| Constant | Default | Description |
+|---|---|---|
+| `ENRICH_BATCH_SIZE` | 50 | Films enriched per async batch |
+| `ENRICH_CONCURRENCY` | 5 | Concurrent TMDB requests |
+| `FETCH_PAGE_SIZE` | 20 | Results per TMDB discover page |
 
 ---
 
-## 📦 Tech Stack
+## 🗃️ Database schema
 
-### Backend (Python)
+SQLite at `data/movies.db`, managed with the SQLAlchemy ORM.
 
-| Package | Purpose |
+| Table | Description |
 |---|---|
-| `fastapi` | REST API framework |
-| `uvicorn` | ASGI server |
-| `sqlalchemy` | ORM and database management |
-| `httpx[http2]` | Async HTTP client for TMDB API |
-| `implicit` | ALS collaborative filtering |
-| `scikit-learn` | TF-IDF, cosine similarity, normalization |
-| `sentence-transformers` | Plot/tagline semantic embeddings |
-| `pandas` / `numpy` | Data manipulation |
-| `pydantic` / `pydantic-settings` | Settings and schema validation |
-| `python-jose` | JWT token handling |
-| `passlib[bcrypt]` | Password hashing |
-| `structlog` | Structured logging |
-| `python-dotenv` | Environment variable loading |
+| `movies` | Title, release date, rating, vote count, popularity, runtime, language, overview, tagline, poster |
+| `genres`, `people`, `keywords`, `collections`, `countries`, `companies`, `languages` | Lookup entities |
+| `movie_genres`, `movie_cast`, `movie_directors`, `movie_crew`, `movie_keywords`, `movie_countries`, `movie_companies`, `movie_spoken_languages` | Many-to-many links |
+| `ratings` | MovieLens user ratings |
+| `users` | Accounts (hashed password, admin flag, avatar settings) |
+| `user_preferences`, `user_watched_movies`, `user_favourite_people` | Taste profile |
+| `admin_jobs`, `ingestion_presets` | Background jobs and saved ingestion queries |
 
-### Frontend (TypeScript)
+---
 
-| Package | Purpose |
-|---|---|
-| `next` (v16) | React framework with App Router |
-| `react` (v19) | UI library |
-| `tailwindcss` (v4) | Utility-first CSS |
-| `typescript` | Type safety |
+## 📁 Project structure
+
+```
+├── config/settings.py            # Paths, TMDB maps, storage env vars
+├── src/
+│   ├── api/                      # FastAPI app
+│   │   ├── routes/               # auth, movies, recommend, personal, preferences,
+│   │   │                         # admin_core, admin_ingest, admin_models
+│   │   ├── auth.py               # JWT + bcrypt
+│   │   ├── enricher.py           # DB → response enrichment
+│   │   ├── tmdb_live.py          # Live TMDB lookups
+│   │   ├── main.py               # Entry point + lifespan
+│   │   └── schemas.py            # Pydantic models
+│   ├── admin/                    # Access, ingest, jobs, models, graph, embeddings
+│   ├── models/                   # SQLAlchemy ORM (movie, user, preference, admin)
+│   ├── pipeline/                 # TMDB client, fetcher, enricher, storage, ratings
+│   ├── ml/
+│   │   ├── feature_extractor.py  # DB → DataFrame
+│   │   ├── feature_builder.py    # Weighted sparse feature matrix
+│   │   ├── content_model.py      # Content similarity
+│   │   ├── collab_model.py       # ALS
+│   │   ├── recommender.py        # HybridRecommender
+│   │   ├── registry.py           # Versioned model registry
+│   │   ├── catalog.py
+│   │   └── evaluation/           # metrics, protocols, splits, baselines, runner, report
+│   └── utils/logger.py           # structlog
+├── web/                          # Next.js 16 frontend
+│   └── src/
+│       ├── app/                  # /, /browse, /movie/[id], /auth, /profile/*, /admin/*
+│       ├── components/           # MovieCard, Carousel, SearchBar, taste/*, admin/*
+│       └── lib/                  # API client, types, auth context
+├── test/                         # pytest suites
+├── deploy/                       # Caddyfile, VM setup, prod env example
+├── docs/screenshots/             # Images used in this README
+├── run_pipeline.py · run_train.py · run_full.py · run_evaluate.py · run_recommender.py
+├── make_admin.py · backfill_posters.py · backfill_vote_counts.py · stats.py
+├── Dockerfile · docker-compose.yml · DEPLOY_AZURE.md
+└── pyproject.toml
+```
+
+---
+
+## 📦 Tech stack
+
+**Backend:** FastAPI · Uvicorn · SQLAlchemy · httpx (HTTP/2) · implicit (ALS) · scikit-learn · sentence-transformers · pandas · NumPy · Pydantic · python-jose · bcrypt · structlog
+
+**Frontend:** Next.js 16 · React 19 · Tailwind CSS 4 · TypeScript
+
+**Ops:** Docker · Docker Compose · Caddy · Azure
 
 ---
 
 ## 📄 License
 
-This project is for personal/educational use.
+This project is for personal and educational use.
 
-Movie data is sourced from [TMDB](https://www.themoviedb.org/). Ratings data is from [MovieLens 32M](https://grouplens.org/datasets/movielens/32m/) by GroupLens Research.
+Movie data and posters come from [TMDB](https://www.themoviedb.org/). Ratings come from [MovieLens 32M](https://grouplens.org/datasets/movielens/32m/) by GroupLens Research.
 
 > This product uses the TMDB API but is not endorsed or certified by TMDB.
