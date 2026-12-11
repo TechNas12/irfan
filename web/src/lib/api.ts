@@ -7,6 +7,9 @@ import {
   Genre,
   UserPreferences,
   PersonResult,
+  LanguageStat,
+  PopularResponse,
+  PopularWindow,
 } from "./types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -20,9 +23,9 @@ async function fetchAPI<T>(
     token = localStorage.getItem("access_token");
   }
 
-  const headers: HeadersInit = {
+  const headers: Record<string, string> = {
     "Content-Type": "application/json",
-    ...options.headers,
+    ...(options.headers as Record<string, string>),
   };
 
   if (token) {
@@ -103,6 +106,24 @@ export const api = {
     fetchAPI<PersonResult[]>(`/preferences/people/search?q=${encodeURIComponent(query)}&role=${role}`),
 
   getLanguages: () => fetchAPI<string[]>("/preferences/languages"),
+
+  getLanguageStats: () => fetchAPI<LanguageStat[]>("/preferences/languages/stats"),
+
+  popularPeople: (role: "director" | "actor", languages: string[] = [], n: number = 12) =>
+    fetchAPI<PersonResult[]>(
+      `/preferences/people/popular?role=${role}&n=${n}&languages=${encodeURIComponent(languages.join(","))}`
+    ),
+
+  popularMovies: (opts: { window?: PopularWindow; genre?: string; languages?: string[]; n?: number; exclude?: number[] } = {}) => {
+    const q = new URLSearchParams({
+      window: opts.window ?? "week",
+      n: String(opts.n ?? 12),
+    });
+    if (opts.genre) q.set("genre", opts.genre);
+    if (opts.languages?.length) q.set("languages", opts.languages.join(","));
+    if (opts.exclude?.length) q.set("exclude", opts.exclude.join(","));
+    return fetchAPI<PopularResponse>(`/movies/popular?${q}`);
+  },
 
   getPersonalRecommendations: (n: number = 10) =>
     fetchAPI<RecommendResponse>(`/recommend/personal?n=${n}`, {

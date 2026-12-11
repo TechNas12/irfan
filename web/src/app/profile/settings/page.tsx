@@ -8,12 +8,12 @@ import { AVATAR_PRESETS, getAvatarUrl } from "@/lib/avatars";
 
 
 const COLOR_SWATCHES = [
-  { id: "gold", hex: "#D4A017", label: "Signature Gold" },
-  { id: "emerald", hex: "#10B981", label: "Emerald Green" },
-  { id: "cyan", hex: "#06B6D4", label: "Neon Cyan" },
-  { id: "amethyst", hex: "#8B5CF6", label: "Amethyst Purple" },
-  { id: "crimson", hex: "#E11D48", label: "Crimson Red" },
-  { id: "orange", hex: "#F97316", label: "Sunset Orange" },
+  { id: "amber", hex: "#E0A45A", label: "Amber" },
+  { id: "ochre", hex: "#C9A227", label: "Ochre" },
+  { id: "clay", hex: "#C4704F", label: "Clay" },
+  { id: "rose", hex: "#D08A86", label: "Dusty rose" },
+  { id: "sage", hex: "#8FAE7E", label: "Sage" },
+  { id: "teal", hex: "#5FA3A0", label: "Lagoon" },
 ];
 
 export default function SettingsPage() {
@@ -26,7 +26,7 @@ export default function SettingsPage() {
   const [selectedStyle, setSelectedStyle] = useState(
     user?.avatar_style && user.avatar_style !== "bottts-neutral" ? user.avatar_style : "ComedySpark"
   );
-  const [selectedColor, setSelectedColor] = useState(user?.accent_color || "#D4A017");
+  const [selectedColor, setSelectedColor] = useState(user?.accent_color || "#E0A45A");
 
   const handleSave = async () => {
     setSaving(true);
@@ -56,18 +56,18 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-12 animate-fade-in-up">
-      <div className="border-b border-[#2A2A2A]/40 pb-6">
-        <h1 className="text-3xl font-[family-name:var(--font-cormorant)] text-[var(--profile-accent)] mb-2">
+      <div className="border-b border-edge/40 pb-6">
+        <h1 className="text-3xl font-sans text-[var(--profile-accent)] mb-2">
           Settings
         </h1>
-        <p className="text-[#A0A0A0]">Customize how Irfan looks and feels for you.</p>
+        <p className="text-muted">Customize how Irfan looks and feels for you.</p>
       </div>
 
       <div className="space-y-10 max-w-3xl">
         {/* Avatar Selection */}
         <section className="space-y-4">
-          <h2 className="text-xl font-[family-name:var(--font-cormorant)] text-[#FAFAFA]">Avatar</h2>
-          <p className="text-sm text-[#A0A0A0] mb-4">Choose your favorite bot.</p>
+          <h2 className="text-xl font-sans text-ink">Avatar</h2>
+          <p className="text-sm text-muted mb-4">Choose your favorite bot.</p>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4">
             {AVATAR_PRESETS.map((seed) => (
@@ -76,10 +76,10 @@ export default function SettingsPage() {
                 onClick={() => setSelectedStyle(seed.id)}
                 className={`relative flex flex-col items-center gap-3 p-4 rounded-xl border transition-all ${selectedStyle === seed.id
                   ? "border-[var(--profile-accent)] bg-[color-mix(in_srgb,var(--profile-accent)_10%,transparent)] ring-1 ring-[var(--profile-accent)]"
-                  : "border-[#2A2A2A] bg-[#0A0A0A]/50 hover:border-[#4A4A4A]"
+                  : "border-edge bg-ground/50 hover:border-muted"
                   }`}
               >
-                <div className="relative w-16 h-16 rounded-full overflow-hidden bg-[#141414]">
+                <div className="relative w-16 h-16 rounded-full overflow-hidden bg-surface">
                   <Image
                     src={getAvatarUrl(seed.id, selectedColor)}
                     alt={seed.label}
@@ -88,7 +88,7 @@ export default function SettingsPage() {
                     unoptimized
                   />
                 </div>
-                <span className={`text-xs font-medium ${selectedStyle === seed.id ? "text-[var(--profile-accent)]" : "text-[#A0A0A0]"}`}>
+                <span className={`text-xs font-medium ${selectedStyle === seed.id ? "text-[var(--profile-accent)]" : "text-muted"}`}>
                   {seed.label}
                 </span>
               </button>
@@ -98,8 +98,8 @@ export default function SettingsPage() {
 
         {/* Accent Color Selection */}
         <section className="space-y-4">
-          <h2 className="text-xl font-[family-name:var(--font-cormorant)] text-[#FAFAFA]">Accent Color</h2>
-          <p className="text-sm text-[#A0A0A0] mb-4">Choose a highlight color for your dashboard.</p>
+          <h2 className="text-xl font-sans text-ink">Accent Color</h2>
+          <p className="text-sm text-muted mb-4">Choose a highlight color for your dashboard.</p>
 
           <div className="flex flex-wrap gap-4">
             {COLOR_SWATCHES.map((swatch) => (
@@ -108,14 +108,14 @@ export default function SettingsPage() {
                 onClick={() => setSelectedColor(swatch.hex)}
                 className={`group flex items-center gap-3 p-3 rounded-lg border transition-all ${selectedColor.toUpperCase() === swatch.hex.toUpperCase()
                   ? "border-[var(--profile-accent)] bg-[color-mix(in_srgb,var(--profile-accent)_10%,transparent)] ring-1 ring-[var(--profile-accent)]"
-                  : "border-[#2A2A2A] bg-[#0A0A0A]/50 hover:border-[#4A4A4A]"
+                  : "border-edge bg-ground/50 hover:border-muted"
                   }`}
               >
                 <div
                   className="w-6 h-6 rounded-full shadow-inner border border-white/10"
                   style={{ backgroundColor: swatch.hex }}
                 />
-                <span className={`text-sm ${selectedColor.toUpperCase() === swatch.hex.toUpperCase() ? "text-[var(--profile-accent)]" : "text-[#FAFAFA]"
+                <span className={`text-sm ${selectedColor.toUpperCase() === swatch.hex.toUpperCase() ? "text-[var(--profile-accent)]" : "text-ink"
                   }`}>
                   {swatch.label}
                 </span>
@@ -131,11 +131,11 @@ export default function SettingsPage() {
           <button
             onClick={handleSave}
             disabled={saving}
-            className="px-6 py-3 bg-[var(--profile-accent)] hover:opacity-90 text-[#0A0A0A] font-medium rounded-lg transition-all flex items-center gap-2 disabled:opacity-50"
+            className="px-6 py-3 bg-[var(--profile-accent)] hover:opacity-90 text-ground font-medium rounded-lg transition-all flex items-center gap-2 disabled:opacity-50"
           >
             {saving ? (
               <>
-                <div className="w-4 h-4 border-2 border-[#0A0A0A]/30 border-t-[#0A0A0A] rounded-full animate-spin"></div>
+                <div className="w-4 h-4 border-2 border-ground/30 border-t-ground rounded-full animate-spin"></div>
                 Saving...
               </>
             ) : (

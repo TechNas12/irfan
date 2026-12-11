@@ -74,6 +74,22 @@ export interface WatchedMovie {
 export interface PersonResult {
   id: number;
   name: string;
+  profile_path?: string | null;
+  film_count?: number;
+  known_for?: string | null;
+}
+
+export interface LanguageStat {
+  code: string;
+  count: number;
+}
+
+export type PopularWindow = "week" | "month" | "all";
+
+export interface PopularResponse {
+  results: MovieCard[];
+  window: PopularWindow;
+  source: "tmdb" | "catalogue";
 }
 
 export interface UserPreferences {

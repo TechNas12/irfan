@@ -88,18 +88,18 @@ function CustomDropdown({
     <div className="relative w-full" ref={dropdownRef}>
       <button 
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full bg-[#141414] border border-[#2A2A2A] rounded-lg px-4 py-2.5 text-[#FAFAFA] focus:outline-none focus:border-[var(--profile-accent)]/50 flex justify-between items-center transition-all text-left"
+        className="w-full bg-surface border border-edge rounded-lg px-4 py-2.5 text-ink focus:border-[var(--profile-accent)]/50 flex justify-between items-center transition-all text-left"
       >
         <span className="truncate mr-2 flex-1">
           {getTriggerText()}
         </span>
-        <span className={`text-[#A0A0A0] transition-transform text-xs ${isOpen ? 'rotate-180' : ''}`}>▼</span>
+        <span className={`text-muted transition-transform text-xs ${isOpen ? 'rotate-180' : ''}`}>▼</span>
       </button>
 
       {isOpen && (
-        <div className={`absolute z-50 mt-2 w-full max-h-[400px] overflow-hidden flex flex-col bg-[#141414] border border-[#2A2A2A] rounded-xl shadow-2xl p-2 animate-fade-in-up ${isPills ? 'min-w-[280px] sm:min-w-[400px] left-0 md:-left-1/2' : 'min-w-full'}`}>
+        <div className={`absolute z-50 mt-2 w-full max-h-[400px] overflow-hidden flex flex-col bg-surface border border-edge rounded-xl shadow-2xl p-2 animate-fade-in-up ${isPills ? 'min-w-[280px] sm:min-w-[400px] left-0 md:-left-1/2' : 'min-w-full'}`}>
           {(searchable || onClear) && (
-            <div className="sticky top-0 z-10 bg-[#141414] pb-2 mb-2 border-b border-[#2A2A2A] flex gap-2">
+            <div className="sticky top-0 z-10 bg-surface pb-2 mb-2 border-b border-edge flex gap-2">
               {searchable && (
                 <input 
                   type="text" 
@@ -107,13 +107,13 @@ function CustomDropdown({
                   placeholder={`Search ${label.toLowerCase()}...`}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg px-3 py-2 text-[#FAFAFA] text-sm focus:outline-none focus:border-[var(--profile-accent)]/50"
+                  className="w-full bg-ground border border-edge rounded-lg px-3 py-2 text-ink text-sm focus:border-[var(--profile-accent)]/50"
                 />
               )}
               {onClear && (
                 <button
                   onClick={(e) => { e.stopPropagation(); onClear(); }}
-                  className="px-3 py-2 bg-[#2A2A2A]/50 hover:bg-[#2A2A2A] text-[#FAFAFA] text-sm rounded-lg whitespace-nowrap transition-colors"
+                  className="px-3 py-2 bg-edge/50 hover:bg-edge text-ink text-sm rounded-lg whitespace-nowrap transition-colors"
                 >
                   Clear
                 </button>
@@ -129,8 +129,8 @@ function CustomDropdown({
                   onClick={() => handleSelect(opt)}
                   className={`px-3 py-1.5 text-sm rounded-full border transition-all ${
                     isSelected(opt)
-                      ? 'bg-[var(--profile-accent)] border-[var(--profile-accent)] text-black font-medium shadow-[0_0_10px_rgba(212,160,23,0.3)]' 
-                      : 'bg-[#0A0A0A] border-[#2A2A2A] text-[#A0A0A0] hover:border-[#FAFAFA] hover:text-[#FAFAFA]'
+                      ? 'bg-[var(--profile-accent)] border-[var(--profile-accent)] text-black font-medium' 
+                      : 'bg-ground border-edge text-muted hover:border-ink hover:text-ink'
                   }`}
                 >
                   {opt === "All" ? `All ${label}` : displayFn(opt)}
@@ -146,7 +146,7 @@ function CustomDropdown({
                   className={`px-4 py-2 text-left rounded-lg transition-all text-sm ${
                     isSelected(opt)
                       ? 'bg-[var(--profile-accent)]/10 text-[var(--profile-accent)] font-medium' 
-                      : 'text-[#FAFAFA] hover:bg-[#2A2A2A]/80'
+                      : 'text-ink hover:bg-edge/80'
                   }`}
                 >
                   {opt === "All" ? `All ${label}` : displayFn(opt)}
@@ -251,18 +251,18 @@ export default function DiscoverFeedPage() {
   return (
     <div className="space-y-6 animate-fade-in pb-12">
       {/* Header */}
-      <div className="border-b border-[#2A2A2A]/40 pb-6 flex items-end justify-between">
+      <div className="border-b border-edge/40 pb-6 flex items-end justify-between">
         <div>
-          <h1 className="text-3xl font-[family-name:var(--font-cormorant)] text-gold-gradient mb-2">
+          <h1 className="text-3xl font-sans text-gold-gradient mb-2">
             Discover
           </h1>
-          <p className="text-[#A0A0A0]">
+          <p className="text-muted">
             Personalised recommendations tailored exactly to your taste profile.
           </p>
         </div>
         <Link 
           href="/profile/preferences"
-          className="text-[var(--profile-accent)] hover:text-[#FAFAFA] text-sm flex items-center gap-1 transition-colors bg-[color-mix(in_srgb,var(--profile-accent)_10%,transparent)] px-3 py-1.5 rounded-full"
+          className="text-[var(--profile-accent)] hover:text-ink text-sm flex items-center gap-1 transition-colors bg-[color-mix(in_srgb,var(--profile-accent)_10%,transparent)] px-3 py-1.5 rounded-full"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -273,14 +273,14 @@ export default function DiscoverFeedPage() {
 
       {/* Filters */}
       {!isLoading && recommendations.length > 0 && (
-        <div className="flex flex-col md:flex-row flex-wrap gap-4 bg-[#0A0A0A]/50 border border-[#2A2A2A]/40 p-4 rounded-xl">
+        <div className="flex flex-col md:flex-row flex-wrap gap-4 bg-ground/50 border border-edge/40 p-4 rounded-xl">
           <div className="flex-1 min-w-[200px]">
             <input 
               type="text" 
               placeholder="🔍 Search titles or keywords..." 
               value={keywordFilter}
               onChange={(e) => setKeywordFilter(e.target.value)}
-              className="w-full bg-[#141414] border border-[#2A2A2A] rounded-lg px-4 py-2.5 text-[#FAFAFA] focus:outline-none focus:border-[var(--profile-accent)]/50"
+              className="w-full bg-surface border border-edge rounded-lg px-4 py-2.5 text-ink focus:border-[var(--profile-accent)]/50"
             />
           </div>
           <div className="w-full md:w-40 relative">
@@ -320,9 +320,9 @@ export default function DiscoverFeedPage() {
               max="2030"
               value={yearStartFilter}
               onChange={(e) => setYearStartFilter(e.target.value)}
-              className="w-full md:w-28 bg-[#141414] border border-[#2A2A2A] rounded-lg px-3 py-2.5 text-[#FAFAFA] text-sm focus:outline-none focus:border-[var(--profile-accent)]/50"
+              className="w-full md:w-28 bg-surface border border-edge rounded-lg px-3 py-2.5 text-ink text-sm focus:border-[var(--profile-accent)]/50"
             />
-            <span className="text-[#A0A0A0]">-</span>
+            <span className="text-muted">-</span>
             <input 
               type="number" 
               placeholder="To YYYY"
@@ -330,7 +330,7 @@ export default function DiscoverFeedPage() {
               max="2030"
               value={yearEndFilter}
               onChange={(e) => setYearEndFilter(e.target.value)}
-              className="w-full md:w-28 bg-[#141414] border border-[#2A2A2A] rounded-lg px-3 py-2.5 text-[#FAFAFA] text-sm focus:outline-none focus:border-[var(--profile-accent)]/50"
+              className="w-full md:w-28 bg-surface border border-edge rounded-lg px-3 py-2.5 text-ink text-sm focus:border-[var(--profile-accent)]/50"
             />
           </div>
           {isFiltered && (
@@ -356,36 +356,36 @@ export default function DiscoverFeedPage() {
       {isLoading ? (
         <div className="flex flex-col items-center justify-center py-20 min-h-[400px]">
           <div className="relative w-20 h-20 mb-6">
-            <div className="absolute inset-0 border-4 border-[#2A2A2A] rounded-full"></div>
+            <div className="absolute inset-0 border-4 border-edge rounded-full"></div>
             <div className="absolute inset-0 border-4 border-[var(--profile-accent)] rounded-full border-t-transparent animate-spin"></div>
           </div>
-          <h2 className="text-xl font-[family-name:var(--font-cormorant)] text-[#FAFAFA] mb-2">Analyzing Taste Profile</h2>
-          <p className="text-[#A0A0A0] text-sm animate-pulse">Generating your personalized feed...</p>
+          <h2 className="text-xl font-sans text-ink mb-2">Analyzing Taste Profile</h2>
+          <p className="text-muted text-sm animate-pulse">Generating your personalized feed...</p>
         </div>
       ) : filteredRecs.length > 0 ? (
         <div className="space-y-6 animate-fade-in">
           {/* Carousel-like Controls */}
           <div className="flex justify-between items-end">
-            <h2 className="text-xl font-[family-name:var(--font-cormorant)] text-gold-gradient">
-              Top Matches For You <span className="text-[#A0A0A0] text-sm font-sans ml-2">({filteredRecs.length})</span>
+            <h2 className="text-xl font-sans text-gold-gradient">
+              Top Matches For You <span className="text-muted text-sm font-sans ml-2">({filteredRecs.length})</span>
             </h2>
             <div className="flex items-center gap-3">
               <button 
                 onClick={() => setPage(p => Math.max(1, p - 1))}
                 disabled={page === 1}
-                className="w-10 h-10 flex items-center justify-center rounded-full border border-[#2A2A2A] bg-[#0A0A0A] text-[#FAFAFA] hover:bg-[var(--profile-accent)] hover:text-black hover:border-[var(--profile-accent)] disabled:opacity-30 disabled:hover:bg-[#0A0A0A] disabled:hover:text-[#FAFAFA] disabled:hover:border-[#2A2A2A] transition-all"
+                className="w-10 h-10 flex items-center justify-center rounded-full border border-edge bg-ground text-ink hover:bg-[var(--profile-accent)] hover:text-black hover:border-[var(--profile-accent)] disabled:opacity-30 disabled:hover:bg-ground disabled:hover:text-ink disabled:hover:border-edge transition-all"
               >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                 </svg>
               </button>
-              <span className="text-sm text-[#A0A0A0] font-mono min-w-[3rem] text-center">
+              <span className="text-sm text-muted font-mono min-w-[3rem] text-center">
                 {page} / {Math.max(1, totalPages)}
               </span>
               <button 
                 onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                 disabled={page >= totalPages}
-                className="w-10 h-10 flex items-center justify-center rounded-full border border-[#2A2A2A] bg-[#0A0A0A] text-[#FAFAFA] hover:bg-[var(--profile-accent)] hover:text-black hover:border-[var(--profile-accent)] disabled:opacity-30 disabled:hover:bg-[#0A0A0A] disabled:hover:text-[#FAFAFA] disabled:hover:border-[#2A2A2A] transition-all"
+                className="w-10 h-10 flex items-center justify-center rounded-full border border-edge bg-ground text-ink hover:bg-[var(--profile-accent)] hover:text-black hover:border-[var(--profile-accent)] disabled:opacity-30 disabled:hover:bg-ground disabled:hover:text-ink disabled:hover:border-edge transition-all"
               >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -407,10 +407,10 @@ export default function DiscoverFeedPage() {
           </div>
         </div>
       ) : (
-        <div className="text-center py-24 bg-[#0A0A0A]/50 border border-[#2A2A2A]/40 rounded-2xl">
+        <div className="text-center py-24 bg-ground/50 border border-edge/40 rounded-2xl">
           <div className="text-4xl mb-4">🔍</div>
-          <h3 className="text-xl text-[#FAFAFA] font-medium mb-2">No matching movies found</h3>
-          <p className="text-[#A0A0A0] max-w-md mx-auto mb-6">
+          <h3 className="text-xl text-ink font-medium mb-2">No matching movies found</h3>
+          <p className="text-muted max-w-md mx-auto mb-6">
             Try adjusting your filters to see more recommendations from your Taste Profile.
           </p>
           <button 
@@ -422,7 +422,7 @@ export default function DiscoverFeedPage() {
               setYearStartFilter("");
               setYearEndFilter("");
             }}
-            className="inline-flex items-center justify-center px-6 py-3 rounded-lg bg-[var(--profile-accent)] text-[#0A0A0A] font-medium hover:bg-[color-mix(in_srgb,var(--profile-accent)_80%,white)] transition-colors"
+            className="inline-flex items-center justify-center px-6 py-3 rounded-lg bg-[var(--profile-accent)] text-ground font-medium hover:bg-[color-mix(in_srgb,var(--profile-accent)_80%,white)] transition-colors"
           >
             Clear Filters
           </button>
