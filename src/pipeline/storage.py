@@ -1,10 +1,14 @@
+from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 from src.models import (
     SessionLocal, Movie, Genre, Person,
-    Keyword, Country, Collection,
+    Keyword, Country, Collection, Company, Language,
     MovieCast, MovieDirector,
-    MovieGenre, MovieKeyword, MovieCountry
+    MovieGenre, MovieKeyword, MovieCountry,
+    MovieCompany, MovieCrew, MovieSpokenLanguage,
 )
+
+DETAILS_VERSION = 1   # movies.details_version once companies / crew / spoken languages are stored
 from src.utils.logger import log, log_warn, log_error
 
 
@@ -17,6 +21,96 @@ class MovieStorage:
             session.add(instance)
             session.flush()
         return instance
+
+    def _person(self, session: Session, name: str, ids: dict = None):
+        """Find a person by TMDB id, then by (unique) name; fill tmdb_id/photo when missing."""
+        info = (ids or {}).get(name) or {}
+        tmdb_id = info.get("tmdb_id")
+        person = None
+        if tmdb_id:
+            person = session.query(Person).filter_by(tmdb_id=tmdb_id).first()
+        if person is None:
+            person = session.query(Person).filter_by(name=name).first()
+        if person is None:
+            person = Person(name=name)
+            session.add(person)
+        if tmdb_id and person.tmdb_id is None:
+            person.tmdb_id = tmdb_id
+        if info.get("profile_path") and not person.profile_path:
+            person.profile_path = info["profile_path"]
+        session.flush()
+        return person
+
+    def _company(self, session: Session, c: dict):
+        company = None
+        if c.get("tmdb_id"):
+            company = session.query(Company).filter_by(tmdb_id=c["tmdb_id"]).first()
+        if company is None:
+            company = session.query(Company).filter_by(name=c["name"], tmdb_id=None).first()
+        if company is None:
+            company = Company(tmdb_id=c.get("tmdb_id"), name=c["name"])
+            session.add(company)
+        company.logo_path = c.get("logo_path") or company.logo_path
+        company.origin_country = c.get("origin_country") or company.origin_country
+        session.flush()
+        return company
+
+    def _language(self, session: Session, l: dict):
+        lang = session.query(Language).filter_by(code=l["code"]).first()
+        if lang is None:
+            lang = Language(code=l["code"], name=l.get("name"))
+            session.add(lang)
+            session.flush()
+        return lang
+
+    def _save_details(self, session: Session, movie_id: int, movie: dict):
+        """Companies, crew and spoken languages (idempotent; used by insert and backfill)."""
+        ids = movie.get("people_ids") or {}
+        for c in movie.get("production_companies", []):
+            company = self._company(session, c)
+            if not session.query(MovieCompany).filter_by(movie_id=movie_id, company_id=company.id).first():
+                session.add(MovieCompany(movie_id=movie_id, company_id=company.id))
+
+        for c in movie.get("crew", []):
+            if not c.get("name"):
+                continue
+            person = self._person(session, c["name"], ids)
+            if not session.query(MovieCrew).filter_by(movie_id=movie_id, person_id=person.id, job=c["job"]).first():
+                session.add(MovieCrew(movie_id=movie_id, person_id=person.id,
+                                      job=c["job"], department=c.get("department")))
+
+        for l in movie.get("spoken_languages", []):
+            lang = self._language(session, l)
+            if not session.query(MovieSpokenLanguage).filter_by(movie_id=movie_id, language_id=lang.id).first():
+                session.add(MovieSpokenLanguage(movie_id=movie_id, language_id=lang.id))
+
+        # TMDB ids for the cast / director already linked to this movie
+        for name in list(movie.get("top_cast", [])) + ([movie["director"]] if movie.get("director") else []):
+            if name in ids:
+                self._person(session, name, ids)
+
+    def backfill_details(self, movies: list) -> int:
+        """Store companies / crew / spoken languages for movies already in the DB."""
+        session = SessionLocal()
+        done = 0
+        try:
+            for movie in movies:
+                m = session.get(Movie, movie["id"])
+                if m is None:
+                    continue
+                self._save_details(session, m.id, movie)
+                m.details_version = DETAILS_VERSION
+                done += 1
+                if done % 100 == 0:
+                    session.commit()
+            session.commit()
+            return done
+        except Exception as e:
+            session.rollback()
+            log_error(f"Backfill save failed: {e}")
+            raise
+        finally:
+            session.close()
 
     def _insert_movie(self, session: Session, movie: dict):
         # Skip if already exists
@@ -35,12 +129,15 @@ class MovieStorage:
             release_date      = movie.get("release_date", ""),
             vote_average      = movie.get("vote_average", 0),
             popularity        = movie.get("popularity", 0),
+            vote_count        = movie.get("vote_count"),
             runtime           = movie.get("runtime", 0),
             original_language = movie.get("original_language", ""),
             overview          = movie.get("overview", ""),
             tagline           = movie.get("tagline", ""),
             poster_path       = movie.get("poster_path", None),
-            collection        = collection
+            collection        = collection,
+            ingested_at       = datetime.now(timezone.utc).replace(tzinfo=None),
+            details_version   = DETAILS_VERSION if "crew" in movie else None,
         )
         session.add(m)
         session.flush()  # m.id is now available for FK references
@@ -62,7 +159,7 @@ class MovieStorage:
             if name in seen_cast:
                 continue
             seen_cast.add(name)
-            person = self._get_or_create(session, Person, name)
+            person = self._person(session, name, movie.get("people_ids"))
             if not session.query(MovieCast).filter_by(
                 movie_id=m.id, person_id=person.id
             ).first():
@@ -74,7 +171,7 @@ class MovieStorage:
 
         # Director
         if movie.get("director"):
-            person = self._get_or_create(session, Person, movie["director"])
+            person = self._person(session, movie["director"], movie.get("people_ids"))
             if not session.query(MovieDirector).filter_by(
                 movie_id=m.id, person_id=person.id
             ).first():
@@ -101,6 +198,9 @@ class MovieStorage:
                 movie_id=m.id, country_id=country.id
             ).first():
                 session.add(MovieCountry(movie_id=m.id, country_id=country.id))
+
+        # Companies, crew, spoken languages
+        self._save_details(session, m.id, movie)
 
     def save(self, movies: list):
         if not movies:
@@ -141,6 +241,8 @@ class MovieStorage:
                 "keywords":    Keyword,
                 "collections": Collection,
                 "countries":   Country,
+                "companies":   Company,
+                "crew links":  MovieCrew,
             }
             for name, model in tables.items():
                 count = session.query(model).count()

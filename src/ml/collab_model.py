@@ -8,31 +8,39 @@ from src.utils.logger import log
 from sklearn.metrics.pairwise import cosine_similarity
 
 
-ARTIFACTS_DIR  = Path("data/ml_artifacts")
+from config.settings import BASELINE_ARTIFACTS_DIR as ARTIFACTS_DIR
 MIN_RATING     = 4.0    # only treat ratings >= 4.0 as positive signal
 ALS_FACTORS    = 50     # embedding dimensions
 ALS_ITERATIONS = 20     # training passes
 ALS_REGULARIZE = 0.1    # prevents overfitting
 
 
-def build_interaction_matrix():
+def load_ratings():
+    """Returns every rating as a list of (movie_id, user_id, rating) tuples."""
+    session = SessionLocal()
+    try:
+        return [tuple(r) for r in session.query(Rating.movie_id, Rating.user_id, Rating.rating).all()]
+    finally:
+        session.close()
+
+
+def build_interaction_matrix(rows=None, min_rating: float = None):
     """
-    Loads ratings from DB, filters to >= 4.0,
+    Loads ratings from DB (or uses the given (movie_id, user_id, rating) rows,
+    e.g. an evaluation train split), filters to >= 4.0,
     returns a (n_movies x n_users) sparse matrix
     plus index maps to look up movie_id and user_id from row/col index.
     """
-    log("📦 Loading ratings from DB...")
-    session = SessionLocal()
-    try:
-        rows = session.query(Rating.movie_id, Rating.user_id, Rating.rating).all()
-    finally:
-        session.close()
+    if rows is None:
+        log("📦 Loading ratings from DB...")
+        rows = load_ratings()
 
     log(f"   Loaded {len(rows):,} ratings")
 
     # Filter to positive signals only
-    positive = [(mid, uid, r) for mid, uid, r in rows if r >= MIN_RATING]
-    log(f"   Positive ratings (>= {MIN_RATING}) : {len(positive):,}")
+    min_rating = MIN_RATING if min_rating is None else min_rating
+    positive = [(mid, uid, r) for mid, uid, r in rows if r >= min_rating]
+    log(f"   Positive ratings (>= {min_rating}) : {len(positive):,}")
 
     # Build index maps — model needs integer indices not raw IDs
     movie_ids = sorted(set(mid for mid, _, _ in positive))
@@ -59,37 +67,46 @@ def build_interaction_matrix():
     return matrix, movie_ids, user_ids, movie_to_idx, user_to_idx
 
 
-def train_collab_model(matrix):
+def train_collab_model(matrix, random_state=None, show_progress=True,
+                       factors: int = None, iterations: int = None, regularization: float = None):
     """Trains ALS on the interaction matrix."""
+    factors        = factors or ALS_FACTORS
+    iterations     = iterations or ALS_ITERATIONS
+    regularization = ALS_REGULARIZE if regularization is None else regularization
     log(f"\n🧠 Training ALS model...")
-    log(f"   Factors    : {ALS_FACTORS}")
-    log(f"   Iterations : {ALS_ITERATIONS}")
+    log(f"   Factors    : {factors}")
+    log(f"   Iterations : {iterations}")
+    log(f"   Regularize : {regularization}")
 
     model = AlternatingLeastSquares(
-        factors         = ALS_FACTORS,
-        iterations      = ALS_ITERATIONS,
-        regularization  = ALS_REGULARIZE,
+        factors         = factors,
+        iterations      = iterations,
+        regularization  = regularization,
         use_gpu         = False,
+        random_state    = random_state,
     )
-    model.fit(matrix)
+    model.fit(matrix, show_progress=show_progress)
     log("✅ ALS training complete")
     return model
 
 
-def save_collab_artifacts(model, movie_ids, user_ids, movie_to_idx, user_to_idx):
-    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
-    joblib.dump(model,         ARTIFACTS_DIR / "als_model.pkl")
-    joblib.dump(movie_ids,     ARTIFACTS_DIR / "collab_movie_ids.pkl")
-    joblib.dump(user_ids,      ARTIFACTS_DIR / "collab_user_ids.pkl")
-    joblib.dump(movie_to_idx,  ARTIFACTS_DIR / "collab_movie_to_idx.pkl")
-    joblib.dump(user_to_idx,   ARTIFACTS_DIR / "collab_user_to_idx.pkl")
-    log(f"💾 Saved collab artifacts to {ARTIFACTS_DIR}")
+def save_collab_artifacts(model, movie_ids, user_ids, movie_to_idx, user_to_idx, out_dir: Path = None):
+    out_dir = Path(out_dir or ARTIFACTS_DIR)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    joblib.dump(model,         out_dir / "als_model.pkl")
+    joblib.dump(movie_ids,     out_dir / "collab_movie_ids.pkl")
+    joblib.dump(user_ids,      out_dir / "collab_user_ids.pkl")
+    joblib.dump(movie_to_idx,  out_dir / "collab_movie_to_idx.pkl")
+    joblib.dump(user_to_idx,   out_dir / "collab_user_to_idx.pkl")
+    log(f"💾 Saved collab artifacts to {out_dir}")
 
 
-def run_collab_pipeline():
-    matrix, movie_ids, user_ids, movie_to_idx, user_to_idx = build_interaction_matrix()
-    model = train_collab_model(matrix)
-    save_collab_artifacts(model, movie_ids, user_ids, movie_to_idx, user_to_idx)
+def run_collab_pipeline(out_dir: Path = None, min_rating: float = None, factors: int = None,
+                        iterations: int = None, regularization: float = None):
+    matrix, movie_ids, user_ids, movie_to_idx, user_to_idx = build_interaction_matrix(min_rating=min_rating)
+    model = train_collab_model(matrix, show_progress=False, factors=factors,
+                               iterations=iterations, regularization=regularization)
+    save_collab_artifacts(model, movie_ids, user_ids, movie_to_idx, user_to_idx, out_dir)
     return model, movie_ids, movie_to_idx
 
 def find_similar_movies(query_tmdb_id: int, n: int = 10):

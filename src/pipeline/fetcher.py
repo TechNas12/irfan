@@ -8,8 +8,10 @@ from config.settings import FETCH_PAGE_SIZE
 
 class MovieFetcher:
 
-    def __init__(self):
-        self.client = TMDBClient()
+    def __init__(self, cancel_check=None, progress_cb=None):
+        self.client       = TMDBClient()
+        self.cancel_check = cancel_check   # callable() -> bool, checked between pages
+        self.progress_cb  = progress_cb    # callable(found, wanted)
 
     def _get_existing_ids(self) -> set:
         session = SessionLocal()
@@ -20,11 +22,12 @@ class MovieFetcher:
         finally:
             session.close()
 
-    def _update_ratings(self, session, movie_id: int, vote_average: float, popularity: float):
-        session.query(Movie).filter(Movie.id == movie_id).update({
-            "vote_average": vote_average,
-            "popularity":   popularity
-        })
+    def _update_ratings(self, session, movie_id: int, vote_average: float, popularity: float,
+                        vote_count: int = None):
+        values = {"vote_average": vote_average, "popularity": popularity}
+        if vote_count is not None:
+            values["vote_count"] = vote_count
+        session.query(Movie).filter(Movie.id == movie_id).update(values)
 
     async def _fetch_pages(self, params: dict, count: int) -> list:
         pages_needed = (count // FETCH_PAGE_SIZE) + 1
@@ -39,14 +42,21 @@ class MovieFetcher:
 
         try:
             async with httpx.AsyncClient(http2=False, timeout=15) as client:
-                for page in range(1, pages_needed + 1):
+                total_pages = None
+                for page in range(1, min(pages_needed, 500) + 1):
                     if len(new_movies) >= count:
+                        break
+                    if total_pages is not None and page > total_pages:
+                        break
+                    if self.cancel_check and self.cancel_check():
+                        log_warn("  Fetch cancelled")
                         break
 
                     for attempt in range(3):
                         try:
                             self.client = TMDBClient()
                             data = await self.client.get_discover(client, page, params)
+                            total_pages = data.get("total_pages", total_pages)
 
                             for movie in data.get("results", []):
                                 mid = movie["id"]
@@ -59,7 +69,8 @@ class MovieFetcher:
                                         session,
                                         mid,
                                         movie.get("vote_average", 0),
-                                        movie.get("popularity", 0)
+                                        movie.get("popularity", 0),
+                                        movie.get("vote_count"),
                                     )
                                     updated += 1
                                 else:
@@ -69,11 +80,14 @@ class MovieFetcher:
                                         "release_date":      movie.get("release_date", ""),
                                         "vote_average":      movie.get("vote_average", 0),
                                         "popularity":        movie.get("popularity", 0),
+                                        "vote_count":        movie.get("vote_count"),
                                         "original_language": movie.get("original_language", ""),
                                         "poster_path":       movie.get("poster_path", "")
                                     })
 
                             log(f"  Page {page:>3} | +{len(new_movies)} new | {updated} ratings updated")
+                            if self.progress_cb:
+                                self.progress_cb(min(len(new_movies), count), count)
                             break
 
                         except Exception as e:
@@ -91,7 +105,7 @@ class MovieFetcher:
             session.close()
 
         log(f"✅ Fetch done | {len(new_movies)} new movies | {updated} ratings updated")
-        return new_movies
+        return new_movies[:count]
 
     def fetch(self, params: dict = {}, count: int = 100) -> list:
         log(f"\n🔍 Fetching up to {count} movies from TMDB")

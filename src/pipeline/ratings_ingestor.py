@@ -1,11 +1,17 @@
 import csv
+import os
+from config.settings import MOVIELENS_USER_OFFSET
 from src.models import SessionLocal, Rating, Movie, init_db
 from src.utils.logger import log, log_warn
 
 
-MOVIELENS_DIR = r"ml-32m"
-LINKS_FILE   = MOVIELENS_DIR + r"\links.csv"
-RATINGS_FILE = MOVIELENS_DIR + r"\ratings.csv"
+MOVIELENS_DIR = os.getenv("MOVIELENS_DIR", "ml-32m")
+LINKS_FILE   = os.path.join(MOVIELENS_DIR, "links.csv")
+RATINGS_FILE = os.path.join(MOVIELENS_DIR, "ratings.csv")
+
+
+def dataset_available() -> bool:
+    return os.path.exists(LINKS_FILE) and os.path.exists(RATINGS_FILE)
 
 BATCH_SIZE        = 50_000
 MIN_RATINGS_COUNT = 50       # skip movies with fewer ratings than this
@@ -97,7 +103,7 @@ def ingest():
 
                 batch.append(Rating(
                     movie_id = id_map[mid],
-                    user_id  = int(row["userId"]),
+                    user_id  = MOVIELENS_USER_OFFSET + int(row["userId"]),
                     rating   = float(row["rating"])
                 ))
 

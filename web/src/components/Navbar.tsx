@@ -97,6 +97,11 @@ export default function Navbar() {
           <div className="nav__item">
             <Link className="nav__link" href="/profile">Profile</Link>
           </div>
+          {user?.is_admin && (
+            <div className="nav__item">
+              <Link className="nav__link" href="/admin">Admin</Link>
+            </div>
+          )}
         </nav>
         <div className="nav__actions">
           <span className="nav__status" title={health ? "The recommender is online" : "The recommender is offline"}>

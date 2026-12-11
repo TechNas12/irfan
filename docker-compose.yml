@@ -1,0 +1,48 @@
+# Production stack for a single VM (see DEPLOY_AZURE.md → Quick deploy).
+#   caddy  :80/:443  → HTTPS front door (automatic Let's Encrypt certificate)
+#     /api/*         → api:8000   (FastAPI, "/api" prefix stripped)
+#     everything else → web:3000  (Next.js)
+# Needs a .env next to this file (copy deploy/.env.prod.example).
+
+services:
+  api:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_PATH: /data/movies.db        # seeded once from the image, then kept
+      ARTIFACTS_ROOT: /data/ml_artifacts     # model registry survives rebuilds
+      BACKUP_DIR: /data/backups
+    volumes:
+      - appdata:/data
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./web
+      args:
+        # Baked into the browser bundle at build time: change DOMAIN → rebuild web.
+        NEXT_PUBLIC_API_URL: https://${DOMAIN:?set DOMAIN in .env}/api
+    restart: unless-stopped
+    depends_on:
+      - api
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+    depends_on:
+      - api
+      - web
+
+volumes:
+  appdata:
+  caddy_data:
+  caddy_config:

@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import func
 import os
 from datetime import datetime
-from config.settings import DATA_DIR
+from config.settings import DB_PATH
 from src.api.schemas import MovieDetail, MovieCard
 from src.api.enricher import get_movie_detail, enrich_movie_cards
 from src.models import SessionLocal, Movie, Genre, Keyword, Person, Country, Collection, User, Rating
@@ -88,7 +88,7 @@ def get_db_stats(request: Request):
         top_languages = [{"language": lang, "count": count} for lang, count in top_languages_query if lang]
 
         # File metadata
-        db_path = DATA_DIR / "movies.db"
+        db_path = DB_PATH
         db_size_bytes = os.path.getsize(db_path) if db_path.exists() else 0
         db_mtime = os.path.getmtime(db_path) if db_path.exists() else 0
         
@@ -101,28 +101,20 @@ def get_db_stats(request: Request):
         content_shape = recommender.content_matrix.shape if recommender else (0, 0)
         collab_shape = recommender.collab_factors.shape if recommender else (0, 0)
 
+        from src.ml import registry
+        params = registry.active_params()
+        collab_w = recommender.collab_weight if recommender else params["collab_weight"]
         model_info = {
+            "version": getattr(request.app.state, "model_version", None),
             "content_shape": content_shape,
             "collab_shape": collab_shape,
-            "weights": {
-                "director": 4.0,
-                "genre": 3.0,
-                "cast": 3.0,
-                "text": 2.0,
-                "language": 2.0,
-                "keywords": 1.5,
-                "numerical": 1.0
-            },
-            "als_hyperparameters": {
-                "factors": 50,
-                "iterations": 20,
-                "regularization": 0.1
-            },
+            "weights": dict(sorted(params["weights"].items(), key=lambda kv: -kv[1])),
+            "als_hyperparameters": params["als"],
             "hybrid_blend": {
-                "collaborative": 0.6,
-                "content": 0.4
+                "collaborative": round(collab_w, 3),
+                "content": round(1 - collab_w, 3),
             },
-            "sentence_model": "all-MiniLM-L6-v2"
+            "sentence_model": params.get("sentence_model", "all-MiniLM-L6-v2"),
         }
 
         return {

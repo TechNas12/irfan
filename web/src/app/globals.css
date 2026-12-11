@@ -184,6 +184,21 @@ body {
   .profile__nav a:hover, .profile__nav button:hover { color: var(--ink); }
   .profile__nav a[aria-current="page"] { color: var(--ink); border-left-color: var(--profile-accent); }
   .profile__nav button { margin-top: var(--s-4); }
+  /* ---------- admin console: wider body, sticky rail with a sub-menu for the graph views */
+  .admin__grid { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--s-8); align-items: start; }
+  .admin__rail { display: grid; gap: var(--s-6); position: sticky; top: calc(var(--nav) + var(--s-5)); max-height: calc(100svh - var(--nav) - var(--s-7)); overflow-y: auto; overflow-x: hidden; }
+  .admin :is(h1, h2, h3) { font-family: var(--font-text); letter-spacing: -0.01em; }
+  .admin__subnav { display: grid; margin: 0 0 var(--s-3) var(--s-5); border-left: 1px solid var(--line); }
+  .admin__subnav a { min-height: 32px !important; padding: 0 var(--s-4) !important; font-size: 14px !important; }
+  @media (max-width: 1023px) {
+    .admin__grid { grid-template-columns: 1fr; gap: var(--s-6); }
+    .admin__rail { position: static; max-height: none; }
+    .admin__nav { display: flex; flex-wrap: wrap; border-left: 0; border-bottom: 1px solid var(--line); gap: 0 var(--s-5); }
+    .admin__nav > div { display: contents; }
+    .admin__nav a { padding: 0 !important; margin: 0 0 -1px !important; border-left: 0 !important; border-bottom: 2px solid transparent; }
+    .admin__nav a[aria-current="page"] { border-bottom-color: var(--profile-accent); }
+    .admin__subnav { display: flex; flex-wrap: wrap; gap: 0 var(--s-4); margin: 0; border-left: 0; width: 100%; }
+  }
   .profile__body h1 { font-size: clamp(34px, 1.6vw + 24px, 48px); }
   @media (max-width: 1023px) {
     .profile__grid { grid-template-columns: 1fr; gap: var(--s-7); }

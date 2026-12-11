@@ -1,116 +1,189 @@
 import numpy as np
 import joblib
 from pathlib import Path
-from sklearn.preprocessing import normalize
-from src.models import SessionLocal, Movie
+
+from src.ml.catalog import CatalogIndex
 from src.utils.logger import log
 
-ARTIFACTS_DIR  = Path("data/ml_artifacts")
-COLLAB_WEIGHT  = 0.6
-CONTENT_WEIGHT = 0.4
+from config.settings import BASELINE_ARTIFACTS_DIR as ARTIFACTS_DIR
+
+# Share of the final score given to collaborative similarity when the query
+# (anchor movie or user) has ALS data. Tuned with run_evaluate.py's grid:
+# 0.4 keeps franchise recall at content-only level while doubling item-to-item
+# hit rate; 0.6+ collapses catalog coverage onto the few MovieLens-covered films.
+COLLAB_WEIGHT  = 0.4
+CONTENT_WEIGHT = 1 - COLLAB_WEIGHT
+
+QUALITY_PRIOR_PCT = 75   # prior strength m = this percentile of the candidates' vote counts
+QUALITY_MIN_PRIOR = 10   # ...but never fewer than this many votes
+PREF_WEIGHT    = 0.05   # quality nudge on top of similarity when filters are set
+PEOPLE_BOOST   = 0.15   # per favourite actor/director in the movie (unit scale)
+GENRE_BOOST    = 0.10   # per preferred genre of the movie (unit scale)
+NEUTRAL_RATING = 5.5    # app ratings are 1-10; below this a watched movie pushes the profile away
+
+# "Probably dubbed" heuristic for the personalised feed
+DUBBED_SOURCE_LANGS    = {"en", "hi", "ja", "ko", "te", "ta"}
+DUBBED_MIN_POPULARITY  = 15.0
 
 
 class HybridRecommender:
+    """
+    Content similarity (weighted feature matrix, cosine) blended with
+    collaborative similarity (ALS movie embeddings, cosine).
 
-    def __init__(self):
-        log("📦 Loading recommendation artifacts...")
+    All scoring is vectorised over the rows of the content matrix; movie
+    metadata comes from an in-memory CatalogIndex loaded once.
+    """
 
-        # Content artifacts
-        self.content_matrix  = joblib.load(ARTIFACTS_DIR / "content_matrix.pkl")
-        self.content_ids     = joblib.load(ARTIFACTS_DIR / "content_movie_ids.pkl")
-        self.content_id_map  = {mid: i for i, mid in enumerate(self.content_ids)}
+    def __init__(self, artifacts: dict = None, collab_weight: float = None,
+                 catalog: CatalogIndex = None, artifacts_dir: Path = None):
+        """
+        artifacts : optional in-memory artifacts (used by the evaluator), keys
+                    content_matrix, content_ids, collab_model, collab_ids.
+                    collab_model may be None to run content-only.
+                    Omitted -> loaded from artifacts_dir.
+        artifacts_dir : folder with the .pkl files; default: the active model
+                    version in the registry (falls back to data/ml_artifacts).
+        collab_weight : default COLLAB_WEIGHT.
+        catalog   : optional pre-loaded CatalogIndex (shared between instances).
+        """
+        self.collab_weight = COLLAB_WEIGHT if collab_weight is None else collab_weight
+        self.artifacts_dir = None
+        if artifacts is None:
+            if artifacts_dir is None:
+                from src.ml import registry
+                artifacts_dir = registry.active_dir()
+            artifacts_dir = Path(artifacts_dir)
+            self.artifacts_dir = artifacts_dir
+            log(f"📦 Loading recommendation artifacts from {artifacts_dir}...")
+            artifacts = {
+                "content_matrix": joblib.load(artifacts_dir / "content_matrix.pkl"),
+                "content_ids":    joblib.load(artifacts_dir / "content_movie_ids.pkl"),
+                "collab_model":   joblib.load(artifacts_dir / "als_model.pkl"),
+                "collab_ids":     joblib.load(artifacts_dir / "collab_movie_ids.pkl"),
+            }
 
-        # Collaborative artifacts
-        self.collab_model    = joblib.load(ARTIFACTS_DIR / "als_model.pkl")
-        self.collab_ids      = joblib.load(ARTIFACTS_DIR / "collab_movie_ids.pkl")
-        self.collab_id_map   = {mid: i for i, mid in enumerate(self.collab_ids)}
-        self.collab_factors  = self.collab_model.user_factors  # movie embeddings
+        # ── Content ──────────────────────────────────────────────────
+        self.content_matrix = artifacts["content_matrix"].tocsr()
+        self.content_ids    = np.array([int(m) for m in artifacts["content_ids"]])
+        self.content_id_map = {int(m): i for i, m in enumerate(self.content_ids)}
+        n_rows = len(self.content_ids)
+
+        # ── Collaborative (ALS "user" side = movie embeddings, because the
+        #    interaction matrix is movies x users) ─────────────────────
+        self.collab_model = artifacts.get("collab_model")
+        if self.collab_model is not None:
+            self.collab_ids     = [int(m) for m in artifacts["collab_ids"]]
+            self.collab_factors = np.asarray(self.collab_model.user_factors, dtype=np.float64)
+        else:
+            self.collab_ids     = []
+            self.collab_factors = np.zeros((0, 1))
+        self.collab_id_map = {m: i for i, m in enumerate(self.collab_ids)}
+
+        norms = np.linalg.norm(self.collab_factors, axis=1, keepdims=True)
+        norms[norms == 0] = 1.0
+        self._collab_unit = self.collab_factors / norms
+        # content row -> collab row (or -1)
+        self._row_to_collab = np.array(
+            [self.collab_id_map.get(int(m), -1) for m in self.content_ids], dtype=np.int64
+        )
+        self._has_collab = self._row_to_collab >= 0
+
+        # ── Metadata aligned with content rows ───────────────────────
+        self.catalog = catalog or CatalogIndex.load()
+        cat = self.catalog
+        self._lang  = np.array([cat.language.get(m) or "" for m in self.content_ids], dtype=object)
+        self._year  = np.array([cat.release_year.get(m) or 0 for m in self.content_ids], dtype=np.int64)
+        self._pop   = np.array([cat.popularity.get(m, 0.0) for m in self.content_ids])
+        self._vote  = np.array([cat.vote_average.get(m, 0.0) for m in self.content_ids])
+        self._votes = np.array([cat.vote_count.get(m, 0) for m in self.content_ids], dtype=np.float64)
+        self._all   = np.ones(n_rows, dtype=bool)
 
         log(f"   Content model      : {self.content_matrix.shape}")
         log(f"   Collab model       : {self.collab_factors.shape}")
         log("✅ Recommender ready")
 
-    # ── Content similarity ───────────────────────────────────────────
-    def _content_scores(self, query_tmdb_id: int) -> dict:
-        """Returns {movie_id: content_score} for all movies."""
-        if query_tmdb_id not in self.content_id_map:
-            return {}
+    # ── Helpers ──────────────────────────────────────────────────────
+    def _mask_for_ids(self, ids) -> np.ndarray:
+        mask = np.zeros(len(self.content_ids), dtype=bool)
+        rows = [self.content_id_map[m] for m in ids if m in self.content_id_map]
+        mask[rows] = True
+        return mask
 
-        idx          = self.content_id_map[query_tmdb_id]
-        query_vector = self.content_matrix[idx]
-        scores       = (self.content_matrix @ query_vector.T).toarray().flatten()
+    @staticmethod
+    def _scale_to_unit(scores: np.ndarray, candidates: np.ndarray) -> np.ndarray:
+        """
+        Clips negatives and divides by the max over the candidate rows, so
+        content cosines (~0.5-0.7) and ALS cosines (~0.1-0.2) become comparable.
+        """
+        s = np.clip(scores, 0.0, None)
+        top = s[candidates].max() if candidates.any() else 0.0
+        return s / top if top > 0 else s
 
-        return {
-            int(self.content_ids[i]): float(scores[i])
-            for i in range(len(self.content_ids))
-        }
+    def _filter_mask(self, filters: dict) -> np.ndarray:
+        mask = self._all.copy()
+        langs = filters.get("languages") or ([filters["language"]] if filters.get("language") else [])
+        if langs:
+            mask &= np.isin(self._lang, list(langs))
+        if filters.get("year_from"):
+            mask &= self._year >= int(filters["year_from"])
+        if filters.get("year_to"):
+            mask &= (self._year > 0) & (self._year <= int(filters["year_to"]))
+        if filters.get("genres"):
+            ids = set()
+            for g in filters["genres"]:
+                ids |= self.catalog.genre_movies.get(g.lower(), set())
+            mask &= self._mask_for_ids(ids)
+        return mask
 
-    # ── Collaborative similarity ─────────────────────────────────────
-    def _collab_scores(self, query_tmdb_id: int) -> dict:
-        """Returns {movie_id: collab_score} for rated movies only."""
-        if query_tmdb_id not in self.collab_id_map:
-            return {}
+    def _quality(self, candidates: np.ndarray) -> np.ndarray:
+        """
+        Weighted rating (IMDb-style Bayesian average), 0-1 over the candidates:
+            WR = v/(v+m) * R + m/(v+m) * C
+        v = TMDB vote count, R = vote average, C = mean vote average of the
+        candidates, m = QUALITY_PRIOR_PCT-th percentile of the candidates'
+        vote counts (at least QUALITY_MIN_PRIOR). A 10/10 film with 2 votes is
+        pulled to the mean; an 8.5 with 4,000 votes keeps its score. Using the
+        candidates' own percentile keeps small pools (one language, one decade)
+        on their own scale. Movies without a vote count (v = 0) get C.
+        """
+        q = np.zeros(len(self.content_ids))
+        if not candidates.any():
+            return q
+        v = self._votes
+        C = self._vote[candidates].mean()
+        m = max(float(np.percentile(v[candidates], QUALITY_PRIOR_PCT)), QUALITY_MIN_PRIOR)
+        q = (v / (v + m)) * self._vote + (m / (v + m)) * C
+        top = q[candidates].max()
+        return q / top if top > 0 else q
 
-        from sklearn.metrics.pairwise import cosine_similarity
-        idx          = self.collab_id_map[query_tmdb_id]
-        query_vector = self.collab_factors[idx].reshape(1, -1)
-        similarities = cosine_similarity(query_vector, self.collab_factors)[0]
+    def _content_vector_scores(self, anchor_row: int) -> np.ndarray:
+        return (self.content_matrix @ self.content_matrix[anchor_row].T).toarray().ravel()
 
-        return {
-            int(self.collab_ids[i]): float(similarities[i])
-            for i in range(len(self.collab_ids))
-        }
+    def _collab_scores_for(self, unit_vec: np.ndarray) -> np.ndarray:
+        """Cosine to every content row; 0 for movies without ALS data."""
+        out = np.zeros(len(self.content_ids))
+        if unit_vec is None or not self._has_collab.any():
+            return out
+        norm = np.linalg.norm(unit_vec)
+        if norm == 0:
+            return out
+        sims = self._collab_unit @ (unit_vec / norm)
+        out[self._has_collab] = sims[self._row_to_collab[self._has_collab]]
+        return out
 
-    # ── Preference query ─────────────────────────────────────────────
-    def _preference_scores(self, filters: dict) -> dict:
-        session = SessionLocal()
-        try:
-            query = session.query(Movie)
+    def _top_n(self, final, candidates, n, source, extra=None):
+        idx = np.flatnonzero(candidates)
+        if idx.size == 0:
+            return []
+        order = idx[np.argsort(-final[idx], kind="stable")][:n]
+        return [
+            {"movie_id": int(self.content_ids[i]), "score": float(final[i]),
+             "source": source(i), "pref_boost": float(extra[i]) if extra is not None else 0.0}
+            for i in order
+        ]
 
-            if filters.get("languages"):
-                query = query.filter(
-                    Movie.original_language.in_(filters["languages"])
-                )
-            elif filters.get("language"):
-                query = query.filter(
-                    Movie.original_language == filters["language"]
-                )
-            if filters.get("year_from"):
-                query = query.filter(
-                    Movie.release_date >= f"{filters['year_from']}-01-01"
-                )
-            if filters.get("year_to"):
-                query = query.filter(
-                    Movie.release_date <= f"{filters['year_to']}-12-31"
-                )
-
-            movies = query.all()
-            if not movies:
-                return {}
-
-            # Bayesian average — rewards high rating AND sufficient votes
-            # C = mean rating across all candidates
-            # m = minimum votes threshold for credibility
-            ratings    = [m.vote_average for m in movies]
-            C          = sum(ratings) / len(ratings)
-            m          = 50  # minimum votes for credibility
-
-            scores = {}
-            for movie in movies:
-                v = movie.popularity        # use popularity as vote count proxy
-                R = movie.vote_average
-                # Bayesian: pulls low-vote movies toward the mean
-                bayesian = (v / (v + m)) * R + (m / (v + m)) * C
-                scores[movie.id] = bayesian
-
-            # Normalize to 0-1
-            max_score = max(scores.values()) or 1.0
-            return {mid: s / max_score for mid, s in scores.items()}
-
-        finally:
-            session.close()
-
-    # ── Main recommend method ────────────────────────────────────────
+    # ── Similar movies / discover ────────────────────────────────────
     def recommend(
         self,
         anchor_movie_id: int  = None,
@@ -120,211 +193,125 @@ class HybridRecommender:
     ) -> list:
         """
         Returns top-n recommendations as list of dicts:
-        [{"movie_id": int, "score": float, "source": str}, ...]
+        [{"movie_id": int, "score": float, "source": str, "pref_boost": float}, ...]
 
         anchor_movie_id : TMDB ID of a seed movie (optional)
-        filters         : dict with keys: language, year_from, year_to, genres
+        filters         : languages|language, year_from, year_to, genres.
+                          Hard constraints in both modes.
         n               : number of results
-        exclude_ids     : movie IDs to exclude (e.g. the anchor itself)
+        exclude_ids     : movie IDs to exclude (the anchor is always excluded)
         """
-        filters    = filters    or {}
-        exclude    = set(exclude_ids or [])
+        filters = filters or {}
+        exclude = set(exclude_ids or [])
         if anchor_movie_id:
             exclude.add(anchor_movie_id)
 
-        # Get scores from each model
-        content_scores = self._content_scores(anchor_movie_id) if anchor_movie_id else {}
-        collab_scores  = self._collab_scores(anchor_movie_id)  if anchor_movie_id else {}
-        
-        # Always compute preference scores if filters exist, OR if it's the discover phase (no anchor)
-        if filters or not anchor_movie_id:
-            pref_scores = self._preference_scores(filters or {})
+        candidates = self._filter_mask(filters) & ~self._mask_for_ids(exclude)
+
+        # Discover: no anchor -> best quality among the filtered movies
+        if not anchor_movie_id:
+            quality = self._quality(candidates)
+            results = self._top_n(quality, candidates, n, lambda i: "preference", quality)
+            if not results and filters:
+                # Nothing matches: return unfiltered picks, labelled so callers can tell
+                results = self.recommend(filters=None, n=n, exclude_ids=exclude_ids)
+                for r in results:
+                    r["source"] = "fallback_unfiltered"
+            return results
+
+        if anchor_movie_id not in self.content_id_map:
+            return []
+
+        content = self._scale_to_unit(
+            self._content_vector_scores(self.content_id_map[anchor_movie_id]), candidates)
+
+        if anchor_movie_id in self.collab_id_map:
+            collab = self._scale_to_unit(
+                self._collab_scores_for(self._collab_unit[self.collab_id_map[anchor_movie_id]]),
+                candidates)
+            # One formula for every movie: missing collab data counts as no evidence (0)
+            final = (1 - self.collab_weight) * content + self.collab_weight * collab
         else:
-            pref_scores = {}
+            collab = np.zeros_like(content)
+            final = content.copy()
 
-        # Determine candidate pool
-        if anchor_movie_id:
-            candidates = set(content_scores.keys())
-        else:
-            candidates = set(pref_scores.keys())
+        pref = np.zeros_like(final)
+        if filters:
+            pref = self._quality(candidates)
+            final = final + PREF_WEIGHT * pref
 
-        # Apply genre filter if provided
-        if filters.get("genres"):
-            session = SessionLocal()
-            try:
-                from src.models.movie import MovieGenre
-                from src.models import Genre
-                wanted_genres = [g.lower() for g in filters["genres"]]
-                genre_movie_ids = set()
-                all_genres = session.query(Genre).all()
-                for g in all_genres:
-                    if g.name.lower() in wanted_genres:
-                        ids = {
-                            row.movie_id for row in
-                            session.query(MovieGenre).filter_by(genre_id=g.id).all()
-                        }
-                        genre_movie_ids |= ids
-                candidates &= genre_movie_ids
-            finally:
-                session.close()
+        def source(i):
+            c, cf = content[i] > 0, collab[i] > 0
+            return "hybrid" if c and cf else "collaborative" if cf else "content" if c else "preference"
 
-        # Score and blend
-        results = []
-        for mid in candidates:
-            if mid in exclude:
-                continue
+        return self._top_n(final, candidates, n, source, pref)
 
-            c_score  = content_scores.get(mid, 0.0)
-            cf_score = collab_scores.get(mid, 0.0)
-            p_score  = pref_scores.get(mid, 0.0)
-
-            if cf_score > 0 and c_score > 0:
-                # Both models have an opinion
-                final = (COLLAB_WEIGHT * cf_score) + (CONTENT_WEIGHT * c_score)
-                source = "hybrid"
-            elif cf_score > 0:
-                final  = cf_score
-                source = "collaborative"
-            elif c_score > 0:
-                # Blend content with preference signal if available
-                final  = c_score * (1 + 0.1 * p_score)
-                source = "content"
-            else:
-                final  = p_score
-                source = "preference"
-
-            results.append({
-                "movie_id": mid,
-                "score":    final,
-                "source":   source,
-                "pref_boost" : p_score
-            })
-
-        # Sort and return top-n
-        # Sort by score descending, then by raw preference score as tiebreaker
-        results.sort(key=lambda x: (x["score"], x.get("pref_boost", 0.0)), reverse=True)
-        top_n = results[:n]
-
-        # FALLBACK: if discover phase and zero results, fallback to popular movies without filters
-        if not top_n and not anchor_movie_id and filters:
-            return self.recommend(anchor_movie_id=None, filters=None, n=n, exclude_ids=exclude_ids)
-
-        return top_n
-
-    # ── User personalised recommendation ────────────────────────────────
+    # ── User personalised recommendation ─────────────────────────────
     def recommend_for_user(
         self,
         watched_movies_with_ratings: list,
         filters: dict,
         favourite_people_ids: list,
-        n: int = 10
+        n: int = 10,
     ) -> list:
-        # 1. Build weighted user content vector
-        user_vector = np.zeros(self.content_matrix.shape[1])
-        total_weight = 0.0
-        
-        exclude = set()
-        for wm in watched_movies_with_ratings:
-            mid = wm["movie_id"]
-            rating = wm["rating"]  # 1.0 to 10.0
-            exclude.add(mid)
-            if mid in self.content_id_map:
-                idx = self.content_id_map[mid]
-                # weighting: (rating/10)^2 so 9-10 have much higher impact than 3-4
-                weight = (rating / 10.0) ** 2
-                user_vector += self.content_matrix[idx].toarray().flatten() * weight
-                total_weight += weight
-                
-        if total_weight > 0:
-            user_vector = user_vector / total_weight
-            
-        # 2. Get similarity scores across all movies based on this user vector
-        if total_weight > 0:
-            scores = (self.content_matrix @ user_vector.reshape(-1, 1)).flatten()
-            content_scores = {
-                int(self.content_ids[i]): float(scores[i])
-                for i in range(len(self.content_ids))
-            }
+        """
+        watched_movies_with_ratings : [{"movie_id", "rating" (1-10)}, ...]
+        filters : native_languages, dubbed_languages, genres
+        """
+        filters = filters or {}
+        watched = {int(w["movie_id"]): float(w["rating"]) for w in watched_movies_with_ratings}
+
+        # 1. Candidates: language preference (native, or probably dubbed)
+        native = set(filters.get("native_languages") or [])
+        dubbed = set(filters.get("dubbed_languages") or [])
+        if native or dubbed:
+            lang_ok = np.isin(self._lang, list(native)) if native else np.zeros(len(self._lang), bool)
+            if dubbed:
+                lang_ok |= (
+                    np.isin(self._lang, list(DUBBED_SOURCE_LANGS))
+                    & (self._pop > DUBBED_MIN_POPULARITY)
+                )
         else:
-            content_scores = {}
-            
-        # 3. Determine candidates using language filters
-        native_langs = set(filters.get("native_languages", []))
-        dubbed_langs = set(filters.get("dubbed_languages", []))
-        pref_genres = [g.lower() for g in filters.get("genres", [])]
-        
-        session = SessionLocal()
-        try:
-            query = session.query(Movie)
-            all_movies = query.all()
-            
-            candidates = set()
-            people_boosts = {}
-            genre_boosts = {}
-            
-            # Find movies associated with favourite people
-            if favourite_people_ids:
-                from src.models.movie import MovieCast, MovieDirector
-                cast_movies = session.query(MovieCast.movie_id).filter(MovieCast.person_id.in_(favourite_people_ids)).all()
-                dir_movies = session.query(MovieDirector.movie_id).filter(MovieDirector.person_id.in_(favourite_people_ids)).all()
-                for (mid,) in cast_movies + dir_movies:
-                    people_boosts[mid] = people_boosts.get(mid, 0) + 0.15 # boost factor
-                    
-            if pref_genres:
-                from src.models import Genre
-                from src.models.movie import MovieGenre
-                genre_objs = session.query(Genre).all()
-                matching_genre_ids = [g.id for g in genre_objs if g.name.lower() in pref_genres]
-                if matching_genre_ids:
-                    gm_rows = session.query(MovieGenre.movie_id).filter(MovieGenre.genre_id.in_(matching_genre_ids)).all()
-                    for (mid,) in gm_rows:
-                        genre_boosts[mid] = genre_boosts.get(mid, 0) + 0.1 # boost factor
-            
-            for m in all_movies:
-                if m.id in exclude:
-                    continue
-                    
-                is_native = (m.original_language in native_langs)
-                is_dubbed = False
-                if dubbed_langs and m.original_language not in native_langs:
-                    # heuristic: popular movies (>15 popularity) from major industries are likely dubbed
-                    if m.popularity > 15.0 and m.original_language in ['en', 'hi', 'ja', 'ko', 'te', 'ta']:
-                        is_dubbed = True
-                
-                # If no languages specified at all, allow all. Otherwise strictly filter.
-                if not native_langs and not dubbed_langs:
-                    candidates.add(m.id)
-                elif is_native or is_dubbed:
-                    candidates.add(m.id)
-                    
-            # 4. Final scoring
-            results = []
-            for mid in candidates:
-                c_score = content_scores.get(mid, 0.0)
-                
-                # If no watched movies, rely on people/genre boosts + popularity
-                if total_weight == 0:
-                    pop_score = 0.0
-                else:
-                    pop_score = c_score
-                    
-                final_score = pop_score
-                
-                if mid in people_boosts:
-                    final_score += people_boosts[mid]
-                if mid in genre_boosts:
-                    final_score += genre_boosts[mid]
-                    
-                if final_score > 0:
-                    results.append({
-                        "movie_id": mid,
-                        "score": final_score,
-                        "source": "personalised",
-                        "pref_boost": final_score
-                    })
-                    
-        finally:
-            session.close()
-            
-        results.sort(key=lambda x: x["score"], reverse=True)
-        return results[:n]
+            lang_ok = self._all.copy()
+        candidates = lang_ok & ~self._mask_for_ids(watched)
+
+        # 2. Signed taste profile: 10/10 pulls towards a movie, 1/10 pushes away
+        profile = np.zeros(self.content_matrix.shape[1])
+        collab_vec = np.zeros(self._collab_unit.shape[1])
+        has_likes = has_collab = False
+        for mid, rating in watched.items():
+            w = (rating - NEUTRAL_RATING) / (10.0 - NEUTRAL_RATING)
+            if w == 0:
+                continue
+            has_likes |= w > 0
+            if mid in self.content_id_map:
+                profile += w * self.content_matrix[self.content_id_map[mid]].toarray().ravel()
+            if mid in self.collab_id_map:
+                collab_vec += w * self._collab_unit[self.collab_id_map[mid]]
+                has_collab |= w > 0
+
+        if has_likes:
+            content = self._scale_to_unit(self.content_matrix @ profile, candidates)
+            if has_collab:
+                collab = self._scale_to_unit(self._collab_scores_for(collab_vec), candidates)
+                final = (1 - self.collab_weight) * content + self.collab_weight * collab
+            else:
+                final = content
+        else:
+            # Cold start: quality baseline so new users still get a feed
+            final = 0.5 * self._quality(candidates)
+
+        # 3. Explicit preferences: favourite people and genres
+        boosts = np.zeros_like(final)
+        for pid in favourite_people_ids or []:
+            for mid in self.catalog.person_movies.get(pid, ()):
+                if mid in self.content_id_map:
+                    boosts[self.content_id_map[mid]] += PEOPLE_BOOST
+        for g in filters.get("genres") or []:
+            for mid in self.catalog.genre_movies.get(g.lower(), ()):
+                if mid in self.content_id_map:
+                    boosts[self.content_id_map[mid]] += GENRE_BOOST
+        final = final + boosts
+
+        candidates &= final > 0
+        return self._top_n(final, candidates, n, lambda i: "personalised", final)

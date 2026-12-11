@@ -1,0 +1,18 @@
+# Build context for the API image (repo root). The web app has its own Dockerfile.
+.git
+.claude
+.venv
+.env
+**/__pycache__
+*.pyc
+web/
+logs/
+test/
+ml-32m/
+data/ml_artifacts_backup_*
+data/backups/
+data/model_registry/
+data/eval_reports/
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm

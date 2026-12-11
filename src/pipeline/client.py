@@ -67,3 +67,14 @@ class TMDBClient:
             return results[0]["id"]
         log_warn(f"Person not found on TMDB: {name}")
         return None
+    # ── Admin console lookups ────────────────────────────────────────
+    async def search_people(self, client: httpx.AsyncClient, query: str) -> list:
+        data = await self.get(client, "search/person", {"query": query, "include_adult": "false"})
+        return data.get("results", [])
+
+    async def search_companies(self, client: httpx.AsyncClient, query: str) -> list:
+        data = await self.get(client, "search/company", {"query": query})
+        return data.get("results", [])
+
+    async def get_company(self, client: httpx.AsyncClient, company_id: int) -> dict:
+        return await self.get(client, f"company/{company_id}")

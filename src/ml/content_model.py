@@ -4,10 +4,11 @@ from pathlib import Path
 from sklearn.preprocessing import normalize
 from src.utils.logger import log
 
-ARTIFACTS_DIR = Path("data/ml_artifacts")
+from config.settings import BASELINE_ARTIFACTS_DIR as ARTIFACTS_DIR
 
 
-def build_content_model(feature_matrix, movie_ids):
+def build_content_model(feature_matrix, movie_ids, out_dir: Path = None):
+    out_dir = Path(out_dir or ARTIFACTS_DIR)
     """
     Normalizes the feature matrix so cosine similarity
     becomes a simple dot product at query time.
@@ -20,13 +21,13 @@ def build_content_model(feature_matrix, movie_ids):
     normalized = normalize(feature_matrix, norm="l2")
 
     # Save artifacts
-    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
-    joblib.dump(normalized, ARTIFACTS_DIR / "content_matrix.pkl")
-    joblib.dump(movie_ids,  ARTIFACTS_DIR / "content_movie_ids.pkl")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    joblib.dump(normalized, out_dir / "content_matrix.pkl")
+    joblib.dump(movie_ids,  out_dir / "content_movie_ids.pkl")
 
     log(f"✅ Content model ready")
     log(f"   Matrix shape       : {normalized.shape}")
-    log(f"💾 Saved content artifacts to {ARTIFACTS_DIR}")
+    log(f"💾 Saved content artifacts to {out_dir}")
 
     return normalized
 
@@ -66,7 +67,8 @@ def find_similar_movies_content(query_tmdb_id: int, n: int = 10):
     return results
 
 
-def run_content_pipeline():
-    feature_matrix = joblib.load(ARTIFACTS_DIR / "feature_matrix.pkl")
-    movie_ids      = joblib.load(ARTIFACTS_DIR / "movie_ids.pkl")
-    build_content_model(feature_matrix, movie_ids)
+def run_content_pipeline(out_dir: Path = None):
+    out_dir = Path(out_dir or ARTIFACTS_DIR)
+    feature_matrix = joblib.load(out_dir / "feature_matrix.pkl")
+    movie_ids      = joblib.load(out_dir / "movie_ids.pkl")
+    build_content_model(feature_matrix, movie_ids, out_dir)
