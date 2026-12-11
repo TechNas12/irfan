@@ -65,7 +65,9 @@ ssh-keygen -t ed25519
    - **Size:** **B2ats v2** (2 vCPU) or **B1s** (1 vCPU). Both have 1 GiB of RAM and are free for 750 h/month. Look for the *free services eligible* label.
    - **Authentication:** SSH public key. Username `azureuser`. For the key source pick *Use existing public key* and paste the contents of `C:\Users\<you>\.ssh\id_ed25519.pub`.
    - **Inbound ports:** SSH (22), HTTP (80), HTTPS (443).
-   - **Disks tab:** OS disk type **Standard SSD**.
+   - **Availability options:** *No infrastructure redundancy required*. Pinning a zone can hide the free sizes.
+   - **Disks tab:** OS disk type **Premium SSD**, size **64 GiB (P6)**. The free account covers two P6 disks, not Standard SSD.
+   - **Networking tab:** NIC network security group **Basic**, with ports 22, 80 and 443.
    - Click **Review + create**, then **Create**.
 3. Open the new VM:
    - **Public IP:** click the IP address → **Configuration** → set a **DNS name label**, for example `irfanmovies`. Save. Your address becomes `irfanmovies.centralindia.cloudapp.azure.com`.
