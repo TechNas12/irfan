@@ -3,8 +3,15 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from src.api.auth import get_db, get_current_user
-from src.models import User, Movie, Person, UserPreference, UserWatchedMovie, UserFavouritePerson, SessionLocal
-from src.api.schemas import PreferenceUpdate, PreferenceResponse, WatchedMovieResponse, PersonResponse, PersonSearchResult
+from sqlalchemy import func
+from src.models import User, Movie, Person, UserPreference, UserWatchedMovie, UserFavouritePerson, SessionLocal, MovieDirector, MovieCast
+from src.api.schemas import PreferenceUpdate, PreferenceResponse, WatchedMovieResponse, PersonResponse, PersonSearchResult, LanguageStat
+from src.api import tmdb_live
+
+# an actor counts for a film when billed in its first six names (extras would crowd out the leads)
+LEAD_BILLING = 6
+MAX_PHOTO_LOOKUPS = 24
+FILM_SCORE_CAP = 6.0
 
 router = APIRouter(prefix="/preferences", tags=["Preferences"])
 
@@ -45,7 +52,7 @@ def get_preferences(current_user: User = Depends(get_current_user), db: Session 
     for fp in favourite_people:
         p = fp.person
         if p:
-            pr = PersonResponse(id=p.id, name=p.name)
+            pr = PersonResponse(id=p.id, name=p.name, profile_path=p.profile_path or None)
             if fp.role == "director":
                 favourite_directors.append(pr)
             elif fp.role == "actor":
@@ -85,13 +92,91 @@ def update_preferences(data: PreferenceUpdate, current_user: User = Depends(get_
     
     return get_preferences(current_user=current_user, db=db)
 
+def _parse_languages(languages: str) -> List[str]:
+    return [l.strip() for l in (languages or "").split(",") if l.strip()]
+
+
+def _ranked_people(db: Session, role: str, q: str = "", languages: List[str] = (), n: int = 12):
+    """People who directed (or starred in) catalogue films, ranked by how popular those films are."""
+    if role == "director":
+        link, link_movie, link_person = MovieDirector, MovieDirector.movie_id, MovieDirector.person_id
+        extra = []
+    else:
+        link, link_movie, link_person = MovieCast, MovieCast.movie_id, MovieCast.person_id
+        extra = [MovieCast.cast_order < LEAD_BILLING]
+
+    # each film's popularity counts up to a cap, so one viral release does not carry its whole cast
+    score = func.sum(func.min(Movie.popularity, FILM_SCORE_CAP))
+    query = (
+        db.query(Person, func.count(func.distinct(Movie.id)).label("films"), score.label("score"))
+        .join(link, link_person == Person.id)
+        .join(Movie, Movie.id == link_movie)
+        .filter(*extra)
+    )
+    if q:
+        query = query.filter(Person.name.ilike(f"%{q}%"))
+    if languages:
+        query = query.filter(Movie.original_language.in_(languages))
+    rows = query.group_by(Person.id).order_by(score.desc()).limit(n).all()
+
+    results = []
+    for person, films, _pop in rows:
+        top = (
+            db.query(Movie.title)
+            .join(link, link_movie == Movie.id)
+            .filter(link_person == person.id, *extra)
+            .order_by(Movie.popularity.desc())
+            .first()
+        )
+        results.append((person, films, top[0] if top else None))
+    return results
+
+
+def _fill_photos(db: Session, people: List[Person], role: str) -> None:
+    """Look up photos for people never looked up before, once, and store them."""
+    missing = [p for p in people if p.profile_path is None][:MAX_PHOTO_LOOKUPS]
+    if not missing:
+        return
+    found = tmdb_live.person_photos([p.name for p in missing], role)
+    if not found:
+        return
+    for p in missing:
+        if p.name in found:
+            p.profile_path = found[p.name]
+    db.commit()
+
+
+def _to_results(db: Session, rows, role: str) -> List[PersonSearchResult]:
+    _fill_photos(db, [r[0] for r in rows], role)
+    return [
+        PersonSearchResult(id=p.id, name=p.name, profile_path=p.profile_path or None, film_count=films, known_for=known)
+        for p, films, known in rows
+    ]
+
+
 @router.get("/people/search", response_model=List[PersonSearchResult])
 def search_people(q: str, role: str = Query(..., description="director or actor"), n: int = 10, db: Session = Depends(get_db)):
-    people = db.query(Person).filter(Person.name.ilike(f"%{q}%")).limit(n).all()
-    return [PersonSearchResult(id=p.id, name=p.name) for p in people]
+    if role not in ("director", "actor"):
+        raise HTTPException(status_code=400, detail="role must be director or actor")
+    return _to_results(db, _ranked_people(db, role, q=q.strip(), n=n), role)
+
+
+@router.get("/people/popular", response_model=List[PersonSearchResult])
+def popular_people(role: str = Query(..., description="director or actor"), languages: str = "", n: int = 12, db: Session = Depends(get_db)):
+    """The starter grid: the directors or actors behind the catalogue's most popular films."""
+    if role not in ("director", "actor"):
+        raise HTTPException(status_code=400, detail="role must be director or actor")
+    return _to_results(db, _ranked_people(db, role, languages=_parse_languages(languages), n=min(n, 24)), role)
+
 
 @router.get("/languages", response_model=List[str])
 def list_languages(db: Session = Depends(get_db)):
-    from sqlalchemy import func
     languages = db.query(Movie.original_language, func.count(Movie.id)).group_by(Movie.original_language).order_by(func.count(Movie.id).desc()).all()
     return [lang for lang, count in languages if lang]
+
+
+@router.get("/languages/stats", response_model=List[LanguageStat])
+def language_stats(db: Session = Depends(get_db)):
+    """Every catalogue language with its film count, most films first."""
+    rows = db.query(Movie.original_language, func.count(Movie.id)).group_by(Movie.original_language).order_by(func.count(Movie.id).desc()).all()
+    return [LanguageStat(code=lang, count=count) for lang, count in rows if lang]

@@ -26,3 +26,15 @@ def get_session():
 
 def init_db():
     Base.metadata.create_all(bind=engine)
+    ensure_columns()
+
+def ensure_columns():
+    """Add columns introduced after a database was created (SQLite has no migrations here).
+    Additive and nullable only, so older rows and the pipeline keep working."""
+    from sqlalchemy import inspect, text
+    insp = inspect(engine)
+    if "people" in insp.get_table_names():
+        cols = {c["name"] for c in insp.get_columns("people")}
+        if "profile_path" not in cols:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE people ADD COLUMN profile_path VARCHAR"))

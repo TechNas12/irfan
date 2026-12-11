@@ -31,6 +31,9 @@ class Person(Base):
 
     id   = Column(Integer, primary_key=True, autoincrement=True)
     name = Column(String, unique=True, nullable=False)
+    # TMDB profile photo path, found by name the first time the Taste Builder shows this person.
+    # NULL: not looked up yet; "": looked up, TMDB has no photo.
+    profile_path = Column(String, nullable=True)
 
     cast_in     = relationship("Movie", secondary="movie_cast",      back_populates="cast")
     directed    = relationship("Movie", secondary="movie_directors",  back_populates="directors")
